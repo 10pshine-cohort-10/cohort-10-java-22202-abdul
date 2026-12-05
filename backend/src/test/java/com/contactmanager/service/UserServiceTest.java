@@ -141,6 +141,32 @@ class UserServiceTest {
     }
 
     @Test
+    void rethrowsUniqueViolationOnUnrelatedConstraint() {
+        when(userRepository.existsByEmail("jane@example.com")).thenReturn(false);
+        when(userRepository.existsByPhone("9876543210")).thenReturn(false);
+        when(passwordEncoder.encode("password123")).thenReturn("$2a$10$hashed");
+        when(userRepository.save(any(User.class)))
+                .thenThrow(uniqueViolation("users_pkey"));
+
+        assertThatThrownBy(() -> userService.register(request()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void mapsUniqueViolationToConflictWhenConstraintNameIsAbsent() {
+        when(userRepository.existsByEmail("jane@example.com")).thenReturn(false);
+        when(userRepository.existsByPhone("9876543210")).thenReturn(false);
+        when(passwordEncoder.encode("password123")).thenReturn("$2a$10$hashed");
+        when(userRepository.save(any(User.class)))
+                .thenThrow(new DataIntegrityViolationException(
+                        "duplicate key value violates unique constraint",
+                        new SQLException("duplicate key value violates unique constraint", "23505")));
+
+        assertThatThrownBy(() -> userService.register(request()))
+                .isInstanceOf(DuplicateResourceException.class);
+    }
+
+    @Test
     void allowsRegistrationWithPhoneOnly() {
         UserRegistrationRequest phoneOnly =
                 new UserRegistrationRequest("Jane", "Doe", null, "9876543210", "password123");

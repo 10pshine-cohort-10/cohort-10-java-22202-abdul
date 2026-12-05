@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.SQLException;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class UserService {
@@ -36,6 +37,10 @@ public class UserService {
 
     /** SQLSTATE for a unique-constraint violation (PostgreSQL, H2). */
     private static final String UNIQUE_VIOLATION_STATE = "23505";
+
+    /** Unique constraints whose violation means the account keys already exist. */
+    private static final Set<String> ACCOUNT_KEY_CONSTRAINTS =
+            Set.of("uk_users_email", "uk_users_phone");
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -120,22 +125,29 @@ public class UserService {
 
     /**
      * True only when the failure is a unique-constraint violation on one of the
-     * account keys, so unrelated integrity errors are not misreported as a
-     * conflict.
+     * account keys, so unrelated integrity errors (including unique violations
+     * on other constraints) are not misreported as a conflict.
      */
     private static boolean isUniqueViolation(DataIntegrityViolationException exception) {
+        boolean uniqueState = false;
+        String constraintName = null;
         for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
             if (cause instanceof SQLException sqlException
                     && UNIQUE_VIOLATION_STATE.equals(sqlException.getSQLState())) {
-                return true;
+                uniqueState = true;
             }
             if (cause instanceof ConstraintViolationException constraintViolation
-                    && constraintViolation.getConstraintName() != null
-                    && constraintViolation.getConstraintName().startsWith("uk_users_")) {
-                return true;
+                    && constraintViolation.getConstraintName() != null) {
+                constraintName = constraintViolation.getConstraintName();
             }
         }
-        return false;
+        if (!uniqueState) {
+            return false;
+        }
+        // A unique violation on a known account-key constraint is a conflict;
+        // when the constraint is named but is not one of the account keys, it is
+        // unrelated and must be rethrown.
+        return constraintName == null || ACCOUNT_KEY_CONSTRAINTS.contains(constraintName);
     }
 
     private static String normalizeEmail(String value) {
