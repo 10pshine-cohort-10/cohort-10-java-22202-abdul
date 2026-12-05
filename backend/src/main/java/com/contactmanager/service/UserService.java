@@ -10,6 +10,7 @@ import com.contactmanager.repository.UserRepository;
 import com.contactmanager.security.JwtService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,14 @@ import java.util.Optional;
 public class UserService {
 
     private static final Logger log = LoggerFactory.getLogger(UserService.class);
+
+    /**
+     * A fixed, valid BCrypt hash used to keep the unknown-user login path doing
+     * the same hashing work as a real verification, so response time does not
+     * reveal whether an account exists.
+     */
+    private static final String DUMMY_PASSWORD_HASH =
+            "$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5B0G1xW9sQm0MlK0yq4VnQ8m3eY1S";
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -54,7 +63,13 @@ public class UserService {
         user.setPhone(phone);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
 
-        User saved = userRepository.save(user);
+        User saved;
+        try {
+            saved = userRepository.save(user);
+        } catch (DataIntegrityViolationException exception) {
+            log.warn("Registration rejected: concurrent duplicate account");
+            throw new DuplicateResourceException("Account is already registered");
+        }
         log.info("Registered new user with id={}", saved.getId());
 
         return new UserResponse(
@@ -75,10 +90,14 @@ public class UserService {
             found = userRepository.findByPhone(identifier);
         }
 
-        User user = found.orElseThrow(() -> {
+        User user = found.orElse(null);
+        if (user == null) {
+            // Still run a BCrypt comparison so the unknown-user path costs the
+            // same as a wrong password, avoiding an account-existence timing signal.
+            passwordEncoder.matches(request.password(), DUMMY_PASSWORD_HASH);
             log.warn("Authentication failed");
-            return new BadCredentialsException("Invalid credentials");
-        });
+            throw new BadCredentialsException("Invalid credentials");
+        }
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             log.warn("Authentication failed");

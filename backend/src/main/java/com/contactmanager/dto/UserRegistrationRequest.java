@@ -20,7 +20,8 @@ public record UserRegistrationRequest(
         @Size(max = 255, message = "email must be at most 255 characters")
         String email,
 
-        @Pattern(regexp = "^[0-9+()\\-\\s]{7,20}$", message = "phone must be 7-20 digits and may contain +, -, spaces or parentheses")
+        @Pattern(regexp = "^(?=(?:\\D*\\d){7,20}\\D*$)[\\d+()\\-\\s]{1,20}$",
+                message = "phone must contain 7-20 digits and may include +, -, spaces or parentheses")
         String phone,
 
         @NotBlank(message = "password is required")
@@ -33,5 +34,11 @@ public record UserRegistrationRequest(
         boolean hasEmail = email != null && !email.isBlank();
         boolean hasPhone = phone != null && !phone.isBlank();
         return hasEmail || hasPhone;
+    }
+
+    @AssertTrue(message = "password must be at most 72 bytes when UTF-8 encoded")
+    public boolean isPasswordWithinByteLimit() {
+        return password == null
+                || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 72;
     }
 }

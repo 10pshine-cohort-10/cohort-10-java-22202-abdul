@@ -11,8 +11,8 @@ public record ContactPhoneDTO(
         String label,
 
         @NotBlank(message = "phone is required")
-        @Pattern(regexp = "^[0-9+()\\-\\s]{7,20}$",
-                message = "phone must be 7-20 digits and may contain +, -, spaces or parentheses")
+        @Pattern(regexp = "^(?=(?:\\D*\\d){7,20}\\D*$)[\\d+()\\-\\s]{1,20}$",
+                message = "phone must contain 7-20 digits and may include +, -, spaces or parentheses")
         String phone
 ) {
 }

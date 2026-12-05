@@ -82,6 +82,38 @@ class UserControllerTest {
     }
 
     @Test
+    void concurrentDuplicateRegistrationReturns409() throws Exception {
+        when(userService.register(any()))
+                .thenThrow(new DuplicateResourceException("Account is already registered"));
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_REGISTER))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409));
+    }
+
+    @Test
+    void passwordOver72BytesReturns400NotServerError() throws Exception {
+        String body = """
+                {
+                  "firstName": "Jane",
+                  "lastName": "Doe",
+                  "email": "jane@example.com",
+                  "password": "%s"
+                }
+                """.formatted("a".repeat(73));
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(userService);
+    }
+
+    @Test
     void missingEmailAndPhoneReturns400() throws Exception {
         String body = """
                 {

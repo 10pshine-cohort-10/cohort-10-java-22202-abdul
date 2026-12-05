@@ -77,9 +77,18 @@ GET http://localhost:8080/api/health
 
 Actuator health check: http://localhost:8080/actuator/health
 
-Spring Security is enabled. Only `/api/health` and the actuator health/info
-endpoints are public; all other endpoints are denied until the authentication
-feature is implemented.
+Spring Security is enabled with a stateless JWT filter chain
+(`security/AuthSecurityConfig.java`):
+
+- **Public:** `POST /api/auth/register`, `POST /api/auth/login`,
+  `GET /api/health`, and the actuator health/info endpoints.
+- **Authenticated:** every other `/api/**` endpoint requires a valid Bearer
+  token, and contacts are scoped to the owning user.
+
+The JWT signing secret comes from the `JWT_SECRET` environment variable and has
+no default, so the backend will not start without it. Copy `.env.example` to
+`.env` and set a value (the file is git-ignored). See `docs/JWT_AUTH.md` for the
+full authentication flow.
 
 ## Run the frontend
 

@@ -14,6 +14,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -105,6 +106,20 @@ class UserServiceTest {
     }
 
     @Test
+    void mapsConcurrentDuplicateInsertToDuplicateResourceException() {
+        when(userRepository.existsByEmail("jane@example.com")).thenReturn(false);
+        when(userRepository.existsByPhone("9876543210")).thenReturn(false);
+        when(passwordEncoder.encode("password123")).thenReturn("$2a$10$hashed");
+        when(userRepository.save(any(User.class)))
+                .thenThrow(new DataIntegrityViolationException("uk_users_email"));
+
+        assertThatThrownBy(() -> userService.register(request()))
+                .isInstanceOf(DuplicateResourceException.class);
+
+        verify(userRepository).save(any(User.class));
+    }
+
+    @Test
     void allowsRegistrationWithPhoneOnly() {
         UserRegistrationRequest phoneOnly =
                 new UserRegistrationRequest("Jane", "Doe", null, "9876543210", "password123");
@@ -160,11 +175,14 @@ class UserServiceTest {
     void rejectsLoginForUnknownUser() {
         when(userRepository.findByEmail("ghost@example.com")).thenReturn(Optional.empty());
         when(userRepository.findByPhone("ghost@example.com")).thenReturn(Optional.empty());
+        when(passwordEncoder.matches(any(), any())).thenReturn(false);
 
         assertThatThrownBy(() -> userService.login(new LoginRequest("ghost@example.com", "password123")))
                 .isInstanceOf(BadCredentialsException.class);
 
-        verify(passwordEncoder, never()).matches(any(), any());
+        // Still performs a BCrypt comparison against a dummy hash so the path
+        // costs the same as a wrong password (no account-existence timing signal).
+        verify(passwordEncoder).matches(any(), any());
         verify(jwtService, never()).generateToken(any());
     }
 }

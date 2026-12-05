@@ -2,6 +2,7 @@ package com.contactmanager.dto;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
@@ -25,10 +26,10 @@ public record ContactRequest(
 
         @Valid
         @Size(max = 20, message = "a contact can have at most 20 email addresses")
-        List<ContactEmailDTO> emails,
+        List<@NotNull(message = "email entries must not be null") ContactEmailDTO> emails,
 
         @Valid
         @Size(max = 20, message = "a contact can have at most 20 phone numbers")
-        List<ContactPhoneDTO> phones
+        List<@NotNull(message = "phone entries must not be null") ContactPhoneDTO> phones
 ) {
 }
