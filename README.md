@@ -57,14 +57,21 @@ See `docs/POSTGRESQL_SETUP.md` for full pgAdmin / SQL Shell steps.
 
 ## Run the backend
 
-Set `JWT_SECRET` first - it has no default and the application refuses to start
-without it (see `.env.example`):
+`JWT_SECRET` has no default and the application refuses to start without it.
+Generate a random secret once and reuse it across restarts - for example, add
+`JWT_SECRET=<generated value>` to the root `.env` (git-ignored, loaded by
+`application.yml`). To set it for the current shell session only:
 
 ```powershell
-$env:JWT_SECRET = "<a long random secret>"
+$bytes = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+$env:JWT_SECRET = (-join ($bytes | ForEach-Object { $_.ToString('x2') }))
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
+
+If `.env` already defines `JWT_SECRET`, skip the export: an environment variable
+overrides the value loaded from the file. Never commit a real secret.
 
 Public health endpoint:
 
