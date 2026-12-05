@@ -8,6 +8,7 @@ import com.contactmanager.entity.User;
 import com.contactmanager.exception.DuplicateResourceException;
 import com.contactmanager.repository.UserRepository;
 import com.contactmanager.security.JwtService;
+import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -16,6 +17,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.SQLException;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -31,6 +33,9 @@ public class UserService {
      */
     private static final String DUMMY_PASSWORD_HASH =
             "$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5B0G1xW9sQm0MlK0yq4VnQ8m3eY1S";
+
+    /** SQLSTATE for a unique-constraint violation (PostgreSQL, H2). */
+    private static final String UNIQUE_VIOLATION_STATE = "23505";
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -67,6 +72,9 @@ public class UserService {
         try {
             saved = userRepository.save(user);
         } catch (DataIntegrityViolationException exception) {
+            if (!isUniqueViolation(exception)) {
+                throw exception;
+            }
             log.warn("Registration rejected: concurrent duplicate account");
             throw new DuplicateResourceException("Account is already registered");
         }
@@ -108,6 +116,26 @@ public class UserService {
         log.info("Authentication succeeded for userId={}", user.getId());
 
         return new LoginResponse(token, "Bearer", jwtService.getExpirationSeconds());
+    }
+
+    /**
+     * True only when the failure is a unique-constraint violation on one of the
+     * account keys, so unrelated integrity errors are not misreported as a
+     * conflict.
+     */
+    private static boolean isUniqueViolation(DataIntegrityViolationException exception) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException sqlException
+                    && UNIQUE_VIOLATION_STATE.equals(sqlException.getSQLState())) {
+                return true;
+            }
+            if (cause instanceof ConstraintViolationException constraintViolation
+                    && constraintViolation.getConstraintName() != null
+                    && constraintViolation.getConstraintName().startsWith("uk_users_")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String normalizeEmail(String value) {

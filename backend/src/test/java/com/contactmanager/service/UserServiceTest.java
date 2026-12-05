@@ -8,6 +8,7 @@ import com.contactmanager.entity.User;
 import com.contactmanager.exception.DuplicateResourceException;
 import com.contactmanager.repository.UserRepository;
 import com.contactmanager.security.JwtService;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -18,6 +19,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Optional;
 
@@ -46,6 +48,13 @@ class UserServiceTest {
 
     private static UserRegistrationRequest request() {
         return new UserRegistrationRequest("Jane", "Doe", "jane@example.com", "9876543210", "password123");
+    }
+
+    private static DataIntegrityViolationException uniqueViolation(String constraintName) {
+        SQLException sql = new SQLException("duplicate key value violates unique constraint", "23505");
+        return new DataIntegrityViolationException(
+                "could not execute statement",
+                new ConstraintViolationException("insert into users", sql, constraintName));
     }
 
     private static User savedUser() {
@@ -111,12 +120,24 @@ class UserServiceTest {
         when(userRepository.existsByPhone("9876543210")).thenReturn(false);
         when(passwordEncoder.encode("password123")).thenReturn("$2a$10$hashed");
         when(userRepository.save(any(User.class)))
-                .thenThrow(new DataIntegrityViolationException("uk_users_email"));
+                .thenThrow(uniqueViolation("uk_users_email"));
 
         assertThatThrownBy(() -> userService.register(request()))
                 .isInstanceOf(DuplicateResourceException.class);
 
         verify(userRepository).save(any(User.class));
+    }
+
+    @Test
+    void rethrowsUnrelatedIntegrityViolationInsteadOfReportingConflict() {
+        when(userRepository.existsByEmail("jane@example.com")).thenReturn(false);
+        when(userRepository.existsByPhone("9876543210")).thenReturn(false);
+        when(passwordEncoder.encode("password123")).thenReturn("$2a$10$hashed");
+        when(userRepository.save(any(User.class)))
+                .thenThrow(new DataIntegrityViolationException("null value in column"));
+
+        assertThatThrownBy(() -> userService.register(request()))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
