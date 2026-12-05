@@ -145,9 +145,9 @@ public class UserService {
             return false;
         }
         // A unique violation on a known account-key constraint is a conflict;
-        // when the constraint is named but is not one of the account keys, it is
-        // unrelated and must be rethrown.
-        return constraintName == null || ACCOUNT_KEY_CONSTRAINTS.contains(constraintName);
+        // when the constraint is missing or names an unrelated constraint, it
+        // is not an account key and must be rethrown.
+        return constraintName != null && ACCOUNT_KEY_CONSTRAINTS.contains(constraintName);
     }
 
     private static String normalizeEmail(String value) {

@@ -153,7 +153,7 @@ class UserServiceTest {
     }
 
     @Test
-    void mapsUniqueViolationToConflictWhenConstraintNameIsAbsent() {
+    void rethrowsUniqueViolationWhenConstraintNameIsAbsent() {
         when(userRepository.existsByEmail("jane@example.com")).thenReturn(false);
         when(userRepository.existsByPhone("9876543210")).thenReturn(false);
         when(passwordEncoder.encode("password123")).thenReturn("$2a$10$hashed");
@@ -162,8 +162,29 @@ class UserServiceTest {
                         "duplicate key value violates unique constraint",
                         new SQLException("duplicate key value violates unique constraint", "23505")));
 
+        // A 23505 with no constraint name cannot be confirmed as an account-key
+        // collision, so the integrity violation must surface instead of a 409.
         assertThatThrownBy(() -> userService.register(request()))
-                .isInstanceOf(DuplicateResourceException.class);
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void rethrowsAccountKeyConstraintWhenSqlStateIsNotUniqueViolation() {
+        when(userRepository.existsByEmail("jane@example.com")).thenReturn(false);
+        when(userRepository.existsByPhone("9876543210")).thenReturn(false);
+        when(passwordEncoder.encode("password123")).thenReturn("$2a$10$hashed");
+        when(userRepository.save(any(User.class)))
+                .thenThrow(new DataIntegrityViolationException(
+                        "insert or update on table \"users\" violates constraint",
+                        new ConstraintViolationException(
+                                "insert into users",
+                                new SQLException("check constraint violation", "23514"),
+                                "uk_users_email")));
+
+        // Even with an account-key constraint name, a non-23505 SQLSTATE is not a
+        // unique-key conflict and must be rethrown.
+        assertThatThrownBy(() -> userService.register(request()))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
