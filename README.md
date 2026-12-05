@@ -44,6 +44,7 @@ credentials are stored in the repository:
 | `DB_URL`      | `jdbc:postgresql://localhost:5432/contact_management` |
 | `DB_USERNAME` | `postgres` |
 | `DB_PASSWORD` | *(empty)* |
+| `JWT_SECRET`  | *(required - no default; startup fails if blank)* |
 
 Create the `contact_management` database before starting the backend. Either
 use pgAdmin (right-click **Databases** > **Create** > **Database...**) or run:
@@ -56,7 +57,11 @@ See `docs/POSTGRESQL_SETUP.md` for full pgAdmin / SQL Shell steps.
 
 ## Run the backend
 
+Set `JWT_SECRET` first - it has no default and the application refuses to start
+without it (see `.env.example`):
+
 ```powershell
+$env:JWT_SECRET = "<a long random secret>"
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
