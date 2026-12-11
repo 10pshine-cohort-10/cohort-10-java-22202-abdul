@@ -8,6 +8,7 @@ import com.contactmanager.entity.Contact;
 import com.contactmanager.entity.ContactEmail;
 import com.contactmanager.entity.ContactPhone;
 import com.contactmanager.entity.User;
+import com.contactmanager.exception.InvalidRequestException;
 import com.contactmanager.exception.ResourceNotFoundException;
 import com.contactmanager.repository.ContactRepository;
 import com.contactmanager.repository.UserRepository;
@@ -137,6 +138,28 @@ class ContactServiceTest {
         assertThatThrownBy(() -> contactService.create(
                 new ContactRequest("Jane", "Doe", null, null, null), 5L))
                 .isInstanceOf(UsernameNotFoundException.class);
+
+        verify(contactRepository, never()).save(any(Contact.class));
+    }
+
+    @Test
+    void rejectsEmailThatExpandsBeyondColumnLimitAfterNormalization() {
+        when(userRepository.findById(5L)).thenReturn(Optional.of(owner()));
+
+        String oversized = "\u0130".repeat(64) + "@"
+                + "a".repeat(63) + "."
+                + "b".repeat(63) + "."
+                + "c".repeat(61);
+
+        assertThat(oversized).hasSize(254);
+
+        ContactRequest request = new ContactRequest(
+                "Jane", "Doe", null,
+                List.of(new ContactEmailDTO("work", oversized)), null);
+
+        assertThatThrownBy(() -> contactService.create(request, 5L))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("email must be at most 255 characters");
 
         verify(contactRepository, never()).save(any(Contact.class));
     }

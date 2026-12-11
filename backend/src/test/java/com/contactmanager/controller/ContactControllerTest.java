@@ -4,6 +4,7 @@ import com.contactmanager.dto.ContactEmailDTO;
 import com.contactmanager.dto.ContactPhoneDTO;
 import com.contactmanager.dto.ContactResponse;
 import com.contactmanager.exception.GlobalExceptionHandler;
+import com.contactmanager.exception.InvalidRequestException;
 import com.contactmanager.exception.ResourceNotFoundException;
 import com.contactmanager.service.ContactService;
 import org.junit.jupiter.api.Test;
@@ -119,6 +120,17 @@ class ContactControllerTest {
                 .andExpect(jsonPath("$.status").value(400));
 
         verifyNoInteractions(contactService);
+    }
+
+    @Test
+    void normalizedEmailTooLongReturns400() throws Exception {
+        when(contactService.create(any(), eq(5L)))
+                .thenThrow(new InvalidRequestException("email must be at most 255 characters"));
+
+        mockMvc.perform(authorizedPost(VALID_REQUEST))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("email must be at most 255 characters"));
     }
 
     @Test

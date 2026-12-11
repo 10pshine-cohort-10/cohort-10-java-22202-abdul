@@ -8,6 +8,7 @@ import com.contactmanager.entity.Contact;
 import com.contactmanager.entity.ContactEmail;
 import com.contactmanager.entity.ContactPhone;
 import com.contactmanager.entity.User;
+import com.contactmanager.exception.InvalidRequestException;
 import com.contactmanager.exception.ResourceNotFoundException;
 import com.contactmanager.repository.ContactRepository;
 import com.contactmanager.repository.UserRepository;
@@ -24,6 +25,7 @@ import java.util.Locale;
 public class ContactService {
 
     private static final Logger log = LoggerFactory.getLogger(ContactService.class);
+    private static final int EMAIL_MAX_LENGTH = 255;
 
     private final ContactRepository contactRepository;
     private final UserRepository userRepository;
@@ -50,7 +52,7 @@ public class ContactService {
             for (ContactEmailDTO dto : request.emails()) {
                 ContactEmail email = new ContactEmail();
                 email.setLabel(dto.label().trim());
-                email.setEmail(dto.email().trim().toLowerCase(Locale.ROOT));
+                email.setEmail(normalizeEmail(dto.email()));
                 contact.addEmail(email);
             }
         }
@@ -104,6 +106,14 @@ public class ContactService {
                 emails,
                 phones,
                 contact.getCreatedAt());
+    }
+
+    private static String normalizeEmail(String value) {
+        String normalized = value.trim().toLowerCase(Locale.ROOT);
+        if (normalized.length() > EMAIL_MAX_LENGTH) {
+            throw new InvalidRequestException("email must be at most 255 characters");
+        }
+        return normalized;
     }
 
     private static String normalize(String value) {

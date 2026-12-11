@@ -81,7 +81,7 @@ Successful startup means Hibernate connected and schema management ran (the log
 no longer shows a datasource/Hikari connection error). You can also check:
 
 ```powershell
-Invoke-RestMethod http://localhost:8080/api/health
+Invoke-RestMethod http://localhost:8080/actuator/health
 ```
 
 Use the `dev` profile only when you need to debug the generated SQL:
