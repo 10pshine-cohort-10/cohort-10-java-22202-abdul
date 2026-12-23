@@ -16,6 +16,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -65,7 +68,13 @@ public class ContactCsvService {
 
         String content;
         try {
-            content = new String(file.getBytes(), StandardCharsets.UTF_8);
+            content = StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(file.getBytes()))
+                    .toString();
+        } catch (CharacterCodingException exception) {
+            throw new InvalidRequestException("CSV file must be valid UTF-8");
         } catch (IOException exception) {
             throw new InvalidRequestException("CSV file could not be read");
         }
@@ -103,7 +112,14 @@ public class ContactCsvService {
                 }
                 contactService.create(request, userId);
                 imported++;
-            } catch (IllegalArgumentException | InvalidRequestException | DataIntegrityViolationException exception) {
+            } catch (DataIntegrityViolationException exception) {
+                failed++;
+                log.warn("CSV import row {} skipped due to a data conflict", i + 1);
+                if (errors.size() < MAX_ERRORS) {
+                    errors.add("Row " + (i + 1)
+                            + ": The contact could not be saved because of a data conflict");
+                }
+            } catch (IllegalArgumentException | InvalidRequestException exception) {
                 failed++;
                 if (errors.size() < MAX_ERRORS) {
                     errors.add("Row " + (i + 1) + ": " + exception.getMessage());

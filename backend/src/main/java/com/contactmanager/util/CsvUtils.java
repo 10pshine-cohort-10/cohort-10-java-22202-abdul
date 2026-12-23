@@ -96,12 +96,19 @@ public final class CsvUtils {
         if (value == null || value.isEmpty()) {
             return value == null ? "" : value;
         }
-        return FORMULA_TRIGGERS.indexOf(value.charAt(0)) >= 0 ? "'" + value : value;
+        char first = value.charAt(0);
+        if (first == '\'' || FORMULA_TRIGGERS.indexOf(first) >= 0) {
+            return "'" + value;
+        }
+        return value;
     }
 
     public static String unguardFormula(String value) {
-        if (value != null && value.length() > 1 && value.charAt(0) == '\''
-                && FORMULA_TRIGGERS.indexOf(value.charAt(1)) >= 0) {
+        if (value == null || value.length() <= 1 || value.charAt(0) != '\'') {
+            return value;
+        }
+        char second = value.charAt(1);
+        if (second == '\'' || FORMULA_TRIGGERS.indexOf(second) >= 0) {
             return value.substring(1);
         }
         return value;

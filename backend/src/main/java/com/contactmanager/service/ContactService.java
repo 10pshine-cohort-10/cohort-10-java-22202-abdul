@@ -136,7 +136,7 @@ public class ContactService {
         Page<Contact> contacts;
         if (query == null) {
             contacts = contactRepository.findByUserId(userId,
-                    PageRequest.of(page, size, Sort.by(Sort.Order.asc("lastName"), Sort.Order.asc("firstName"))));
+                    PageRequest.of(page, size, Sort.by(Sort.Order.asc("lastName"), Sort.Order.asc("firstName"), Sort.Order.asc("id"))));
         } else {
             contacts = contactRepository.searchPageByUserId(userId, query, PageRequest.of(page, size));
         }
@@ -227,6 +227,9 @@ public class ContactService {
         }
         if (size < 1 || size > MAX_PAGE_SIZE) {
             throw new InvalidRequestException("size must be between 1 and " + MAX_PAGE_SIZE);
+        }
+        if ((long) page * size > Integer.MAX_VALUE) {
+            throw new InvalidRequestException("page and size produce an offset that is too large");
         }
     }
 

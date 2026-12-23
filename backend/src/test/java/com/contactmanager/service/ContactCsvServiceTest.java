@@ -17,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.nio.charset.StandardCharsets;
@@ -147,6 +148,63 @@ class ContactCsvServiceTest {
         ArgumentCaptor<ContactRequest> captor = ArgumentCaptor.forClass(ContactRequest.class);
         verify(contactService).create(captor.capture(), eq(5L));
         assertThat(captor.getValue().firstName()).isEqualTo("=cmd");
+    }
+
+    @Test
+    void returnsFixedMessageForDatabaseFailureDuringImport() {
+        String content = "firstName,lastName,title,emails,phones\r\nJane,Doe,,,\r\n";
+        when(contactService.create(any(ContactRequest.class), eq(5L)))
+                .thenThrow(new DataIntegrityViolationException(
+                        "ERROR: null byte not allowed in column first_name; SQL insert into contacts (...)"));
+
+        CsvImportResult result = csvService.importContacts(csvFile(content), 5L);
+
+        assertThat(result.imported()).isZero();
+        assertThat(result.failed()).isEqualTo(1);
+        assertThat(result.errors()).containsExactly(
+                "Row 2: The contact could not be saved because of a data conflict");
+    }
+
+    @Test
+    void rejectsMalformedUtf8BeforeProcessingRows() {
+        byte[] head = "firstName,lastName,title,emails,phones\r\nJos".getBytes(StandardCharsets.UTF_8);
+        byte[] invalidByte = new byte[]{(byte) 0xE9};
+        byte[] tail = "Doe,,,\r\n".getBytes(StandardCharsets.UTF_8);
+        byte[] bytes = new byte[head.length + invalidByte.length + tail.length];
+        System.arraycopy(head, 0, bytes, 0, head.length);
+        System.arraycopy(invalidByte, 0, bytes, head.length, invalidByte.length);
+        System.arraycopy(tail, 0, bytes, head.length + invalidByte.length, tail.length);
+        MockMultipartFile file = new MockMultipartFile("file", "contacts.csv", "text/csv", bytes);
+
+        assertThatThrownBy(() -> csvService.importContacts(file, 5L))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("UTF-8");
+
+        verifyNoInteractions(contactService);
+    }
+
+    @Test
+    void preservesLiteralLeadingApostrophesOnExportAndImportRoundTrip() {
+        ContactResponse contact = new ContactResponse(
+                12L, "'=Alice", "Doe", "'Manager",
+                List.of(new ContactEmailDTO("'=work", "alice@work.com")),
+                List.of(), Instant.parse("2026-01-01T00:00:00Z"));
+        when(contactService.getContacts(5L)).thenReturn(List.of(contact));
+
+        String csv = new String(csvService.exportContacts(5L), StandardCharsets.UTF_8);
+        assertThat(csv).contains("''=Alice");
+        assertThat(csv).contains("''Manager");
+        assertThat(csv).contains("''=work:alice@work.com");
+
+        csvService.importContacts(csvFile(csv), 5L);
+
+        ArgumentCaptor<ContactRequest> captor = ArgumentCaptor.forClass(ContactRequest.class);
+        verify(contactService).create(captor.capture(), eq(5L));
+        ContactRequest imported = captor.getValue();
+        assertThat(imported.firstName()).isEqualTo("'=Alice");
+        assertThat(imported.title()).isEqualTo("'Manager");
+        assertThat(imported.emails()).containsExactly(
+                new ContactEmailDTO("'=work", "alice@work.com"));
     }
 
     @Test

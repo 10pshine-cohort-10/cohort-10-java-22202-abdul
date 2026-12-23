@@ -29,7 +29,7 @@ Jane,Doe,Manager,work:jane@work.com;home:jane@home.com,mobile:9876543210
 | Limit | Value |
 |-------|-------|
 | Maximum file size | 1 MB |
-| Maximum contact rows | 1000 |
+| Maximum contact rows | 1000 (blank rows count toward the limit) |
 | Emails / phones per contact | 20 (same as the API) |
 | Error messages returned | first 20 invalid rows |
 
@@ -50,16 +50,22 @@ authentication returns `401 Unauthorized`.
 }
 ```
 
-Rows are independent: invalid rows are reported and skipped while valid rows
-are saved. Every imported contact is owned by the authenticated user.
+Rows are processed independently and each valid row is saved before the next
+row is validated. Invalid rows are reported and skipped. If an unexpected
+failure interrupts processing, earlier rows may already have been saved; check
+for partial imports before retrying, since resubmitting the file creates new
+contacts for rows that were already imported. Every imported contact is owned
+by the authenticated user.
 
 ## Security
 
-- Uploaded content is never trusted; the whole file is parsed and every row is
-  validated before saving.
+- Uploaded content is never trusted; the whole file is parsed and each row is
+  validated before that row is saved.
 - **Formula injection:** exported cells starting with `=`, `+`, `-`, `@`, tab or
-  carriage return are prefixed with `'`. Import removes that guard before
-  validation, so values starting with `+` (phone numbers) round-trip correctly.
+  carriage return are prefixed with `'`. Exported cells starting with a literal
+  `'` are also prefixed with an extra `'` so the original apostrophe is
+  preserved. Import removes the guard/escape before validation, so values like
+  `=Alice` and `'=Alice` round-trip correctly.
 - File extensions and content types are checked; only CSV-like uploads are
   accepted.
 - Passwords, tokens and file contents are not logged.

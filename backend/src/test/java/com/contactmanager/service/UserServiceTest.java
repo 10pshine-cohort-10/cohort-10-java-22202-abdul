@@ -289,7 +289,7 @@ class UserServiceTest {
 
     @Test
     void changesPasswordWhenCurrentPasswordMatches() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(savedUser()));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(savedUser()));
         when(passwordEncoder.matches("currentPass1", "$2a$10$hashed")).thenReturn(true);
         when(passwordEncoder.matches("newPass123", "$2a$10$hashed")).thenReturn(false);
         when(passwordEncoder.encode("newPass123")).thenReturn("$2a$10$newhash");
@@ -306,7 +306,7 @@ class UserServiceTest {
 
     @Test
     void rejectsChangeWhenCurrentPasswordIsIncorrect() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(savedUser()));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(savedUser()));
         when(passwordEncoder.matches("wrongPass1", "$2a$10$hashed")).thenReturn(false);
 
         assertThatThrownBy(() -> userService.changePassword(1L,
@@ -320,7 +320,7 @@ class UserServiceTest {
 
     @Test
     void rejectsReusingCurrentPassword() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(savedUser()));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(savedUser()));
         when(passwordEncoder.matches("currentPass1", "$2a$10$hashed")).thenReturn(true);
 
         assertThatThrownBy(() -> userService.changePassword(1L,
@@ -334,7 +334,7 @@ class UserServiceTest {
 
     @Test
     void rejectsChangeForMissingUser() {
-        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+        when(userRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> userService.changePassword(99L,
                 new ChangePasswordRequest("currentPass1", "newPass123", "newPass123")))

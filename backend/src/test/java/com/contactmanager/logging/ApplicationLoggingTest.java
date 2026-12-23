@@ -88,6 +88,30 @@ class ApplicationLoggingTest {
     }
 
     @Test
+    void logsDefaultProfilesWhenNoActiveProfiles() {
+        Environment environment = mock(Environment.class);
+        when(environment.getProperty("spring.application.name", "application"))
+                .thenReturn("ContactManagementSystem");
+        when(environment.getProperty("server.port", "8080")).thenReturn("8080");
+        when(environment.getProperty("local.server.port", "8080")).thenReturn("8080");
+        when(environment.getActiveProfiles()).thenReturn(new String[]{});
+        when(environment.getDefaultProfiles()).thenReturn(new String[]{"default"});
+
+        ListAppender<ILoggingEvent> appender = attach(StartupLogging.class);
+        try {
+            new StartupLogging(environment).logApplicationStartup();
+        } finally {
+            detach(StartupLogging.class, appender);
+        }
+
+        assertThat(appender.list).anySatisfy(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.INFO);
+            assertThat(event.getFormattedMessage())
+                    .contains("ContactManagementSystem", "8080", "default");
+        });
+    }
+
+    @Test
     void logsUserEventsWithoutSensitiveValues() {
         UserService userService = new UserService(userRepository, passwordEncoder, jwtService);
         ListAppender<ILoggingEvent> appender = attach(UserService.class);
@@ -111,7 +135,7 @@ class ApplicationLoggingTest {
                     new LoginRequest("jane@example.com", "wrong-password")))
                     .isInstanceOf(BadCredentialsException.class);
 
-            when(userRepository.findById(1L)).thenReturn(Optional.of(saved));
+            when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(saved));
             when(passwordEncoder.matches("currentPass1", "$2a$10$hashed")).thenReturn(true);
             when(passwordEncoder.matches("newPass123", "$2a$10$hashed")).thenReturn(false);
             when(passwordEncoder.encode("newPass123")).thenReturn("$2a$10$newhash");

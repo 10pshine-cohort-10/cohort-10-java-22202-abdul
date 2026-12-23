@@ -130,7 +130,7 @@ public class UserService {
 
     @Transactional
     public void changePassword(Long userId, ChangePasswordRequest request) {
-        User user = userRepository.findById(userId).orElseThrow(() -> {
+        User user = userRepository.findByIdForUpdate(userId).orElseThrow(() -> {
             log.warn("Password change rejected: authenticated user not found");
             return new ResourceNotFoundException("User not found");
         });

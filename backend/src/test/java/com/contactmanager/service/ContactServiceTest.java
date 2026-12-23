@@ -310,7 +310,7 @@ class ContactServiceTest {
     @Test
     void returnsEmptyPageWhenUserHasNoContacts() {
         PageRequest pageable = PageRequest.of(0, 10,
-                Sort.by(Sort.Order.asc("lastName"), Sort.Order.asc("firstName")));
+                Sort.by(Sort.Order.asc("lastName"), Sort.Order.asc("firstName"), Sort.Order.asc("id")));
         when(contactRepository.findByUserId(5L, pageable))
                 .thenReturn(new PageImpl<>(List.of(), pageable, 0));
 
@@ -405,7 +405,7 @@ class ContactServiceTest {
     @Test
     void paginatesOwnContactsWithPageable() {
         PageRequest pageable = PageRequest.of(0, 2,
-                Sort.by(Sort.Order.asc("lastName"), Sort.Order.asc("firstName")));
+                Sort.by(Sort.Order.asc("lastName"), Sort.Order.asc("firstName"), Sort.Order.asc("id")));
         Page<Contact> page = new PageImpl<>(
                 List.of(contactWithId(10L, "Jane"), contactWithId(11L, "John")),
                 pageable, 5);
@@ -460,6 +460,19 @@ class ContactServiceTest {
         assertThatThrownBy(() -> contactService.getContacts(5L, null, 0, 101))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("size must be between 1 and 100");
+
+        verifyNoInteractions(contactRepository);
+    }
+
+    @Test
+    void rejectsPaginationOffsetBeyondIntegerRange() {
+        assertThatThrownBy(() -> contactService.getContacts(5L, null, 1_073_741_824, 2))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("offset that is too large");
+
+        assertThatThrownBy(() -> contactService.getContacts(5L, "Abdul", 1_073_741_824, 2))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("offset that is too large");
 
         verifyNoInteractions(contactRepository);
     }

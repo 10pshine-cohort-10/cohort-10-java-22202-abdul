@@ -63,6 +63,18 @@ class CsvUtilsTest {
     }
 
     @Test
+    void roundTripsLiteralLeadingApostrophesWithoutStrippingThem() {
+        assertThat(CsvUtils.unguardFormula(CsvUtils.sanitizeFormula("'=Alice")))
+                .isEqualTo("'=Alice");
+        assertThat(CsvUtils.unguardFormula(CsvUtils.sanitizeFormula("'Jane")))
+                .isEqualTo("'Jane");
+        assertThat(CsvUtils.sanitizeFormula("'=Alice")).isEqualTo("''=Alice");
+        assertThat(CsvUtils.unguardFormula("''=Alice")).isEqualTo("'=Alice");
+        assertThat(CsvUtils.unguardFormula(CsvUtils.sanitizeFormula("=Alice")))
+                .isEqualTo("=Alice");
+    }
+
+    @Test
     void rejectsUnterminatedQuotedField() {
         assertThatThrownBy(() -> CsvUtils.parse("a,\"broken"))
                 .isInstanceOf(IllegalArgumentException.class)

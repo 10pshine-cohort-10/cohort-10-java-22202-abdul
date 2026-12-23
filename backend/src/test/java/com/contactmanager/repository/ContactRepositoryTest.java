@@ -78,7 +78,8 @@ class ContactRepositoryTest {
         createContact(owner, "Amy", "Mike");
 
         Page<Contact> firstPage = contactRepository.findByUserId(owner.getId(),
-                PageRequest.of(0, 2, Sort.by(Sort.Order.asc("lastName"), Sort.Order.asc("firstName"))));
+                PageRequest.of(0, 2, Sort.by(Sort.Order.asc("lastName"),
+                        Sort.Order.asc("firstName"), Sort.Order.asc("id"))));
 
         assertThat(firstPage.getContent()).extracting(Contact::getLastName)
                 .containsExactly("Alpha", "Mike");

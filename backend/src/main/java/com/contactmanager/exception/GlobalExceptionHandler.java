@@ -113,7 +113,11 @@ public class GlobalExceptionHandler {
             String detail = errorResponse.getBody().getDetail();
             String message = detail != null && !detail.isBlank() ? detail : statusCode.toString();
             log.warn("Request failed with status {}: {}", statusCode.value(), message);
-            return build(HttpStatus.valueOf(statusCode.value()), message, request);
+            HttpStatus status = HttpStatus.valueOf(statusCode.value());
+            return ResponseEntity.status(status)
+                    .headers(errorResponse.getHeaders())
+                    .body(new ErrorResponse(Instant.now(), status.value(), status.getReasonPhrase(),
+                            message, request.getRequestURI()));
         }
 
         log.error("Unhandled exception", exception);

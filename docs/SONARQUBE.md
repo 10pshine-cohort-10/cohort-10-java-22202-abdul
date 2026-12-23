@@ -12,16 +12,17 @@ run through Maven, so no build changes are required.
 - Duplicated code (CPD)
 - Test coverage from JaCoCo
 
-Configuration lives in `backend/sonar-project.properties`:
+Configuration lives in `backend/pom.xml` under `<properties>` (SonarScanner for
+Maven does not read `sonar-project.properties`):
 
 | Setting | Purpose |
 |---------|---------|
-| `sonar.sources` / `sonar.tests` | `src/main/java` and `src/test/java` |
-| `sonar.java.binaries` | compiled classes for the Java analyzer |
+| `sonar.projectKey` / `sonar.projectName` | SonarQube project identity |
 | `sonar.exclusions` | generated/irrelevant files (`target`, generated code, `package-info`) |
 | `sonar.coverage.exclusions` | configuration, DTOs, entities, application class |
 | `sonar.cpd.exclusions` | data and exception classes excluded from duplication checks |
 | `sonar.coverage.jacoco.xmlReportPaths` | JaCoCo XML report |
+| `sonar.junit.reportPaths` | Surefire test reports |
 
 ## 1. Start a local SonarQube
 
@@ -47,7 +48,7 @@ Use this when Docker is unavailable. SonarCloud is free for public repos.
 3. Copy the **organization key** and the **project key** SonarCloud shows.
 4. **My Account > Security > Generate Tokens** and copy the token.
 5. Run from `backend/`, passing the organization and unique project key
-   (this overrides the key in `sonar-project.properties`):
+   (this overrides the key in `pom.xml`):
 
 ```powershell
 $env:SONAR_HOST_URL = "https://sonarcloud.io"
@@ -60,7 +61,7 @@ $env:SONAR_TOKEN    = "<generated-token>"
 ```
 
 If the repository is private, use Option A (local server) or a paid SonarCloud
-plan. Do not paste the token into `sonar-project.properties`.
+plan. Do not paste the token into `pom.xml`.
 
 ## 2. Create the project and a token
 
@@ -107,9 +108,8 @@ Open the project in SonarQube and review **Overview**, **Issues**, **Security
 Hotspots**, **Measures > Coverage** and **Measures > Duplications**.
 
 Quality gate failures do not block the local command by default
-(`sonar.qualitygate.wait=false`). Set it to `true` in
-`sonar-project.properties` (or pass `-Dsonar.qualitygate.wait=true`) when CI
-should fail on a failed gate.
+(`sonar.qualitygate.wait=false` in `pom.xml`). Set it to `true` in `pom.xml`
+(or pass `-Dsonar.qualitygate.wait=true`) when CI should fail on a failed gate.
 
 ## 5. Stop or remove the local server
 
@@ -121,6 +121,6 @@ docker rm sonarqube
 ## Notes
 
 - Tokens are only supplied through `SONAR_TOKEN`; do not add them to
-  `sonar-project.properties`, `.env`, or source control.
+  `pom.xml`, `.env`, or source control.
 - Coverage excludes data-only/config classes so the metric reflects behaviour.
 - JaCoCo's agent is attached through `prepare-agent`; no test changes needed.

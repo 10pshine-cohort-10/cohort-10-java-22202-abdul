@@ -40,7 +40,7 @@ public interface ContactRepository extends JpaRepository<Contact, Long> {
                 or locate(lower(:search), lower(concat(c.firstName, concat(' ', c.lastName)))) > 0
                 or locate(lower(:search), lower(concat(c.lastName, concat(' ', c.firstName)))) > 0
               )
-            order by c.lastName, c.firstName
+            order by c.lastName, c.firstName, c.id
             """)
     Page<Contact> searchPageByUserId(@Param("userId") Long userId,
                                      @Param("search") String search,

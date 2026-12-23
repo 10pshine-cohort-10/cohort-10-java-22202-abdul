@@ -23,7 +23,7 @@ public class StartupLogging {
         String applicationName = environment.getProperty("spring.application.name", "application");
         String activeProfiles = String.join(",", environment.getActiveProfiles());
         if (activeProfiles.isEmpty()) {
-            activeProfiles = "default";
+            activeProfiles = String.join(",", environment.getDefaultProfiles());
         }
         String port = environment.getProperty("local.server.port",
                 environment.getProperty("server.port", "8080"));
