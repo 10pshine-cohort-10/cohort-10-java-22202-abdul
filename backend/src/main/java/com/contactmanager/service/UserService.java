@@ -1,11 +1,14 @@
 package com.contactmanager.service;
 
+import com.contactmanager.dto.ChangePasswordRequest;
 import com.contactmanager.dto.LoginRequest;
 import com.contactmanager.dto.LoginResponse;
 import com.contactmanager.dto.UserRegistrationRequest;
 import com.contactmanager.dto.UserResponse;
 import com.contactmanager.entity.User;
 import com.contactmanager.exception.DuplicateResourceException;
+import com.contactmanager.exception.InvalidRequestException;
+import com.contactmanager.exception.ResourceNotFoundException;
 import com.contactmanager.repository.UserRepository;
 import com.contactmanager.security.JwtService;
 import org.hibernate.exception.ConstraintViolationException;
@@ -41,6 +44,8 @@ public class UserService {
     /** Unique constraints whose violation means the account keys already exist. */
     private static final Set<String> ACCOUNT_KEY_CONSTRAINTS =
             Set.of("uk_users_email", "uk_users_phone");
+
+    private static final int EMAIL_MAX_LENGTH = 255;
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -123,6 +128,28 @@ public class UserService {
         return new LoginResponse(token, "Bearer", jwtService.getExpirationSeconds());
     }
 
+    @Transactional
+    public void changePassword(Long userId, ChangePasswordRequest request) {
+        User user = userRepository.findById(userId).orElseThrow(() -> {
+            log.warn("Password change rejected: authenticated user not found");
+            return new ResourceNotFoundException("User not found");
+        });
+
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            log.warn("Password change rejected: current password does not match for userId={}", userId);
+            throw new InvalidRequestException("Current password is incorrect");
+        }
+
+        if (passwordEncoder.matches(request.newPassword(), user.getPasswordHash())) {
+            log.warn("Password change rejected: new password matches current password for userId={}", userId);
+            throw new InvalidRequestException("New password must be different from the current password");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+        log.info("Password changed for userId={}", userId);
+    }
+
     /**
      * True only when the failure is a unique-constraint violation on one of the
      * account keys, so unrelated integrity errors (including unique violations
@@ -152,7 +179,14 @@ public class UserService {
 
     private static String normalizeEmail(String value) {
         String normalized = normalize(value);
-        return normalized == null ? null : normalized.toLowerCase(Locale.ROOT);
+        if (normalized == null) {
+            return null;
+        }
+        String lowerCased = normalized.toLowerCase(Locale.ROOT);
+        if (lowerCased.length() > EMAIL_MAX_LENGTH) {
+            throw new InvalidRequestException("email must be at most 255 characters");
+        }
+        return lowerCased;
     }
 
     private static String normalize(String value) {

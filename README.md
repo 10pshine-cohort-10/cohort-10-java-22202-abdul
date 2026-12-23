@@ -87,7 +87,9 @@ GET http://localhost:8080/api/health
 }
 ```
 
-Actuator health check: http://localhost:8080/actuator/health
+Actuator health check: http://localhost:8080/actuator/health. This check includes
+the datasource indicator: it reports `UP` only while PostgreSQL is reachable and
+returns `DOWN` (HTTP 503) when the connection fails.
 
 Spring Security is enabled with a stateless JWT filter chain
 (`security/AuthSecurityConfig.java`):
@@ -101,6 +103,207 @@ The JWT signing secret comes from the `JWT_SECRET` environment variable and has
 no default, so the backend will not start without it. Copy `.env.example` to
 `.env` and set a value (the file is git-ignored). See `docs/JWT_AUTH.md` for the
 full authentication flow.
+
+## Contact API
+
+All contact endpoints require `Authorization: Bearer <token>`. Ownership always
+comes from the token, never from the request body, and contacts belonging to
+another user are reported as `404 Not Found`.
+
+| Method | Path                 | Description                                        |
+|--------|----------------------|----------------------------------------------------|
+| GET    | `/api/contacts`      | List, search and paginate the user's contacts      |
+| GET    | `/api/contacts/{id}` | Get one contact owned by the authenticated user    |
+| POST   | `/api/contacts`      | Create a contact                                   |
+| PUT    | `/api/contacts/{id}` | Replace a contact's details, emails and phones     |
+| DELETE | `/api/contacts/{id}` | Delete a contact and its email/phone records       |
+| GET    | `/api/contacts/export` | Download all of the user's contacts as CSV       |
+| POST   | `/api/contacts/import` | Import contacts from a CSV upload                |
+
+`PUT` replaces the whole contact: `firstName`, `lastName`, `title`, `emails`
+and `phones`. Omitted or empty email/phone lists remove all entries. Email
+addresses are trimmed, lowercased, and rejected with `400 Bad Request` if the
+normalized value exceeds 255 characters. Invalid payloads return `400`, and a
+missing or foreign contact returns `404`.
+
+`DELETE` returns `204 No Content` after removing the contact and its associated
+email and phone rows. A missing or foreign contact returns `404`.
+
+CSV import/export is available at `GET /api/contacts/export` and
+`POST /api/contacts/import` (multipart field `file`). Files are limited to 1 MB
+and 1000 rows; exported formula-like cells are guarded against CSV injection.
+See `docs/CSV_IMPORT_EXPORT.md` for the format and examples.
+
+### Listing, searching and pagination
+
+`GET /api/contacts` returns one page of the authenticated user's contacts. All
+parameters are optional:
+
+| Parameter | Default | Rules |
+|-----------|---------|-------|
+| `page`    | `0`     | zero or greater |
+| `size`    | `10`    | 1-100 |
+| `search`  | none    | trimmed, non-blank, at most 100 characters |
+
+`search` matches first name, last name, or the combined full name (either
+`first last` or `last first`), case-insensitively and on partial text. Search
+text is matched literally, so `%` and `_` are treated as normal characters.
+Results are always restricted to the authenticated user. Invalid `page`, `size`
+or `search` values return `400 Bad Request`.
+
+```powershell
+Invoke-RestMethod `
+  -Uri "http://localhost:8080/api/contacts?page=0&size=10&search=Abdul" `
+  -Headers @{ Authorization = "Bearer $env:TOKEN" }
+```
+
+Response (`200 OK`):
+
+```json
+{
+  "content": [
+    {
+      "id": 10,
+      "firstName": "Abdul",
+      "lastName": "Haseeb",
+      "title": "Engineer",
+      "emails": [{ "label": "work", "email": "abdul@example.com" }],
+      "phones": [{ "label": "mobile", "phone": "9876543210" }],
+      "createdAt": "2026-01-01T00:00:00Z"
+    }
+  ],
+  "currentPage": 0,
+  "pageSize": 10,
+  "totalElements": 1,
+  "totalPages": 1,
+  "first": true,
+  "last": true
+}
+```
+
+Update example:
+
+```powershell
+Invoke-RestMethod -Method Put `
+  -Uri http://localhost:8080/api/contacts/10 `
+  -Headers @{ Authorization = "Bearer $env:TOKEN" } `
+  -ContentType "application/json" `
+  -Body '{
+    "firstName": "Janet",
+    "lastName": "Smith",
+    "title": "Director",
+    "emails": [{ "label": "work", "email": "Janet@Work.com" }],
+    "phones": [{ "label": "home", "phone": "1234567" }]
+  }'
+```
+
+Response (`200 OK`):
+
+```json
+{
+  "id": 10,
+  "firstName": "Janet",
+  "lastName": "Smith",
+  "title": "Director",
+  "emails": [{ "label": "work", "email": "janet@work.com" }],
+  "phones": [{ "label": "home", "phone": "1234567" }],
+  "createdAt": "2026-01-01T00:00:00Z"
+}
+```
+
+## User profile
+
+`GET /api/users/me` returns the authenticated user's own profile. The user is
+identified from the Bearer token; no user id is accepted from the client.
+Passwords and token data are never returned.
+
+```powershell
+Invoke-RestMethod `
+  -Uri http://localhost:8080/api/users/me `
+  -Headers @{ Authorization = "Bearer $env:TOKEN" }
+```
+
+Response (`200 OK`):
+
+```json
+{
+  "firstName": "Jane",
+  "lastName": "Doe",
+  "email": "jane@example.com",
+  "phone": "9876543210",
+  "createdAt": "2026-01-01T00:00:00Z"
+}
+```
+
+A missing account returns `404 Not Found`.
+
+### Change password
+
+`PUT /api/users/change-password` changes the authenticated user's password.
+
+```json
+{
+  "currentPassword": "currentSecret1",
+  "newPassword": "newSecret123",
+  "confirmPassword": "newSecret123"
+}
+```
+
+- `currentPassword` is verified with BCrypt.
+- `newPassword` must match `confirmPassword`, be 8-100 characters, at most 72
+  UTF-8 bytes, and differ from the current password.
+- Passwords are never logged.
+
+Response (`200 OK`):
+
+```json
+{ "message": "Password changed successfully" }
+```
+
+Invalid input, an incorrect current password, or a reused password returns
+`400 Bad Request`; a missing or invalid token returns `401 Unauthorized`.
+
+## Logging
+
+SLF4J + Logback. Logs go to the console and to a rolling file:
+
+- `logs/contact-management.log` (directory overridable with `-DLOG_PATH=...`)
+- 10 MB per file, daily + size rotation, 30-day history, 1 GB total cap
+
+Levels: root `INFO`; `com.contactmanager` is `INFO` by default and `DEBUG`
+under the `dev` profile (which also enables Hibernate SQL logging).
+
+INFO covers startup, registration, login success, contact changes and password
+changes; WARN covers rejected requests and authentication failures; ERROR
+covers unexpected exceptions. Passwords, JWT tokens and contact personal data
+are never logged.
+
+## Error responses
+
+All errors use the same JSON shape:
+
+```json
+{
+  "timestamp": "2026-01-01T00:00:00Z",
+  "status": 404,
+  "error": "Not Found",
+  "message": "Contact not found",
+  "path": "/api/contacts/99"
+}
+```
+
+| Status | When |
+|--------|------|
+| 400 | Validation failure, malformed JSON, invalid request value |
+| 401 | Missing or invalid credentials / token |
+| 403 | Access denied |
+| 404 | Missing or inaccessible resource |
+| 409 | Duplicate resource or data conflict |
+| 500 | Unexpected server error |
+
+Unexpected errors are logged server-side. Stack traces, SQL statements, and
+database details are never included in responses, and passwords are never
+logged.
 
 ## Run the frontend
 
@@ -122,3 +325,14 @@ cd backend
 cd ..\frontend
 npm run build
 ```
+
+Backend tests use JUnit 5, Mockito and AssertJ. JaCoCo and SonarQube are
+configured as Maven plugins:
+
+```powershell
+cd backend
+.\mvnw.cmd clean verify
+.\mvnw.cmd sonar:sonar
+```
+
+See `docs/SONARQUBE.md` for local server setup, token handling and exclusions.

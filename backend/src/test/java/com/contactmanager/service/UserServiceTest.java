@@ -1,11 +1,14 @@
 package com.contactmanager.service;
 
+import com.contactmanager.dto.ChangePasswordRequest;
 import com.contactmanager.dto.LoginRequest;
 import com.contactmanager.dto.LoginResponse;
 import com.contactmanager.dto.UserRegistrationRequest;
 import com.contactmanager.dto.UserResponse;
 import com.contactmanager.entity.User;
 import com.contactmanager.exception.DuplicateResourceException;
+import com.contactmanager.exception.InvalidRequestException;
+import com.contactmanager.exception.ResourceNotFoundException;
 import com.contactmanager.repository.UserRepository;
 import com.contactmanager.security.JwtService;
 import org.hibernate.exception.ConstraintViolationException;
@@ -202,6 +205,51 @@ class UserServiceTest {
     }
 
     @Test
+    void rejectsRegistrationWhenNormalizedEmailExceedsColumnLimit() {
+        String oversized = "\u0130".repeat(64) + "@"
+                + "a".repeat(63) + "."
+                + "b".repeat(63) + "."
+                + "c".repeat(61);
+
+        assertThatThrownBy(() -> userService.register(
+                new UserRegistrationRequest("Jane", "Doe", oversized, null, "password123")))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("email must be at most 255 characters");
+
+        verifyNoInteractions(userRepository, passwordEncoder);
+    }
+
+    @Test
+    void normalizesEmailBeforeDuplicateCheckAndSave() {
+        when(userRepository.existsByEmail("jane@example.com")).thenReturn(false);
+        when(passwordEncoder.encode("password123")).thenReturn("$2a$10$hashed");
+        when(userRepository.save(any(User.class))).thenReturn(savedUser());
+
+        userService.register(new UserRegistrationRequest(
+                " Jane ", " Doe ", "  Jane@Example.COM  ", null, "password123"));
+
+        verify(userRepository).existsByEmail("jane@example.com");
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(captor.capture());
+        assertThat(captor.getValue().getFirstName()).isEqualTo("Jane");
+        assertThat(captor.getValue().getLastName()).isEqualTo("Doe");
+        assertThat(captor.getValue().getEmail()).isEqualTo("jane@example.com");
+    }
+
+    @Test
+    void loginTrimsAndLowercasesEmailIdentifier() {
+        when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.of(savedUser()));
+        when(passwordEncoder.matches("password123", "$2a$10$hashed")).thenReturn(true);
+        when(jwtService.generateToken("1")).thenReturn("jwt-token");
+        when(jwtService.getExpirationSeconds()).thenReturn(3600L);
+
+        userService.login(new LoginRequest("  JANE@EXAMPLE.COM  ", "password123"));
+
+        verify(userRepository).findByEmail("jane@example.com");
+        verify(jwtService).generateToken("1");
+    }
+
+    @Test
     void logsInWithEmailAndReturnsToken() {
         when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.of(savedUser()));
         when(passwordEncoder.matches("password123", "$2a$10$hashed")).thenReturn(true);
@@ -237,6 +285,64 @@ class UserServiceTest {
                 .isInstanceOf(BadCredentialsException.class);
 
         verify(jwtService, never()).generateToken(any());
+    }
+
+    @Test
+    void changesPasswordWhenCurrentPasswordMatches() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(savedUser()));
+        when(passwordEncoder.matches("currentPass1", "$2a$10$hashed")).thenReturn(true);
+        when(passwordEncoder.matches("newPass123", "$2a$10$hashed")).thenReturn(false);
+        when(passwordEncoder.encode("newPass123")).thenReturn("$2a$10$newhash");
+
+        userService.changePassword(1L,
+                new ChangePasswordRequest("currentPass1", "newPass123", "newPass123"));
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(captor.capture());
+        assertThat(captor.getValue().getPasswordHash()).isEqualTo("$2a$10$newhash");
+        assertThat(captor.getValue().getPasswordHash()).doesNotContain("newPass123");
+        verify(passwordEncoder).encode("newPass123");
+    }
+
+    @Test
+    void rejectsChangeWhenCurrentPasswordIsIncorrect() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(savedUser()));
+        when(passwordEncoder.matches("wrongPass1", "$2a$10$hashed")).thenReturn(false);
+
+        assertThatThrownBy(() -> userService.changePassword(1L,
+                new ChangePasswordRequest("wrongPass1", "newPass123", "newPass123")))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("Current password is incorrect");
+
+        verify(passwordEncoder, never()).encode(any());
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void rejectsReusingCurrentPassword() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(savedUser()));
+        when(passwordEncoder.matches("currentPass1", "$2a$10$hashed")).thenReturn(true);
+
+        assertThatThrownBy(() -> userService.changePassword(1L,
+                new ChangePasswordRequest("currentPass1", "currentPass1", "currentPass1")))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("different from the current password");
+
+        verify(passwordEncoder, never()).encode(any());
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void rejectsChangeForMissingUser() {
+        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.changePassword(99L,
+                new ChangePasswordRequest("currentPass1", "newPass123", "newPass123")))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("User not found");
+
+        verifyNoInteractions(passwordEncoder);
+        verify(userRepository, never()).save(any(User.class));
     }
 
     @Test

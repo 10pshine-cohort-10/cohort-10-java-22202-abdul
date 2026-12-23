@@ -39,4 +39,4 @@ app:
 logging:
   level:
     root: INFO
-    com.contactmanager: DEBUG
+    com.contactmanager: INFO

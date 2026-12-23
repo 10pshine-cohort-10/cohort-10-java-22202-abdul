@@ -1,6 +1,11 @@
 # Backend build output
 backend/target/
+logs/
 *.log
+
+# SonarQube scanner working directories
+.scannerwork/
+.sonar/
 
 # Frontend dependencies and build output
 frontend/node_modules/

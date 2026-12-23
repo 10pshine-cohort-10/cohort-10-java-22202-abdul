@@ -71,6 +71,27 @@ class DtoValidationTest {
     }
 
     @Test
+    void changePasswordMismatchIsRejected() {
+        assertThat(violationsFor(
+                new ChangePasswordRequest("currentPass1", "newPass123", "otherPass123")))
+                .isNotZero();
+    }
+
+    @Test
+    void changePasswordOverSeventyTwoBytesIsRejected() {
+        String tooLong = "a".repeat(73);
+        assertThat(violationsFor(new ChangePasswordRequest("currentPass1", tooLong, tooLong)))
+                .isNotZero();
+    }
+
+    @Test
+    void validChangePasswordIsAccepted() {
+        assertThat(violationsFor(
+                new ChangePasswordRequest("currentPass1", "newPass123", "newPass123")))
+                .isZero();
+    }
+
+    @Test
     void nullEmailEntryIsRejected() {
         ContactRequest request = new ContactRequest(
                 "Jane", "Doe", null,
