@@ -17,7 +17,15 @@ class JwtServiceTest {
 
         assertThat(token.split("\\.")).hasSize(3);
         assertThat(jwtService.extractSubject(token)).isEqualTo("42");
+        assertThat(jwtService.extractClaims(token).tokenVersion()).isEqualTo(0);
         assertThat(jwtService.isValid(token)).isTrue();
+    }
+
+    @Test
+    void includesTokenVersionInClaims() {
+        String token = jwtService.generateToken("42", 3);
+
+        assertThat(jwtService.extractClaims(token)).isEqualTo(new JwtService.TokenClaims("42", 3));
     }
 
     @Test

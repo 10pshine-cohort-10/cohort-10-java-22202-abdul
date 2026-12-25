@@ -32,6 +32,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -174,7 +176,7 @@ class ContactServiceTest {
     void updatesOwnContactAndReplacesEmailsAndPhones() {
         Contact existing = contactWithId(10L, "Jane");
         existing.setUser(owner());
-        when(contactRepository.findByIdAndUserId(10L, 5L)).thenReturn(Optional.of(existing));
+        when(contactRepository.findByIdAndUserIdForUpdate(10L, 5L)).thenReturn(Optional.of(existing));
         stubSaveAssigningId();
 
         ContactRequest request = new ContactRequest(
@@ -204,7 +206,7 @@ class ContactServiceTest {
 
     @Test
     void rejectsUpdateWhenContactIsNotAccessible() {
-        when(contactRepository.findByIdAndUserId(99L, 5L)).thenReturn(Optional.empty());
+        when(contactRepository.findByIdAndUserIdForUpdate(99L, 5L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> contactService.update(
                 99L, new ContactRequest("Jane", "Doe", null, null, null), 5L))
@@ -218,7 +220,7 @@ class ContactServiceTest {
     void rejectsUpdateWhenEmailExpandsBeyondColumnLimitAfterNormalization() {
         Contact existing = contactWithId(10L, "Jane");
         existing.setUser(owner());
-        when(contactRepository.findByIdAndUserId(10L, 5L)).thenReturn(Optional.of(existing));
+        when(contactRepository.findByIdAndUserIdForUpdate(10L, 5L)).thenReturn(Optional.of(existing));
 
         String oversized = "\u0130".repeat(64) + "@"
                 + "a".repeat(63) + "."
@@ -286,7 +288,7 @@ class ContactServiceTest {
     void updateWithEmptyListsRemovesEmailsAndPhones() {
         Contact existing = contactWithId(10L, "Jane");
         existing.setUser(owner());
-        when(contactRepository.findByIdAndUserId(10L, 5L)).thenReturn(Optional.of(existing));
+        when(contactRepository.findByIdAndUserIdForUpdate(10L, 5L)).thenReturn(Optional.of(existing));
         stubSaveAssigningId();
 
         ContactResponse response = contactService.update(10L,
@@ -400,6 +402,25 @@ class ContactServiceTest {
 
         verify(contactRepository).findAllByUserId(5L);
         verify(contactRepository, never()).searchByUserId(any(), any());
+    }
+
+    @Test
+    void reportsLastPageWithoutOverflowAtMaximumPageNumber() {
+        @SuppressWarnings("unchecked")
+        Page<Contact> page = mock(Page.class);
+        when(page.getContent()).thenReturn(List.of());
+        when(page.getNumber()).thenReturn(Integer.MAX_VALUE);
+        when(page.getSize()).thenReturn(1);
+        when(page.getTotalElements()).thenReturn(1L);
+        when(page.getTotalPages()).thenReturn(1);
+        when(page.isFirst()).thenReturn(false);
+        when(contactRepository.findByUserId(eq(5L), any(PageRequest.class))).thenReturn(page);
+
+        ContactPageResponse response =
+                contactService.getContacts(5L, null, Integer.MAX_VALUE, 1);
+
+        assertThat(response.last()).isTrue();
+        assertThat(response.totalPages()).isEqualTo(1);
     }
 
     @Test

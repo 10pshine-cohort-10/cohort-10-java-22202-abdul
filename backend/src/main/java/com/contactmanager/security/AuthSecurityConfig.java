@@ -1,5 +1,6 @@
 package com.contactmanager.security;
 
+import com.contactmanager.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -26,8 +27,10 @@ public class AuthSecurityConfig {
     @Order(1)
     public SecurityFilterChain apiSecurityFilterChain(HttpSecurity http,
                                                       JwtService jwtService,
-                                                      ObjectMapper objectMapper) throws Exception {
-        JwtAuthenticationFilter jwtAuthenticationFilter = new JwtAuthenticationFilter(jwtService);
+                                                      ObjectMapper objectMapper,
+                                                      UserRepository userRepository) throws Exception {
+        JwtAuthenticationFilter jwtAuthenticationFilter =
+                new JwtAuthenticationFilter(jwtService, userRepository);
         JwtAuthenticationEntryPoint authenticationEntryPoint = new JwtAuthenticationEntryPoint(objectMapper);
 
         http

@@ -80,4 +80,16 @@ class CsvUtilsTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("unterminated");
     }
+
+    @Test
+    void rejectsUnexpectedCharactersAfterClosingQuote() {
+        assertThatThrownBy(() -> CsvUtils.parse("\"Jane\"x,Doe,,,\r\n"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("closing quote");
+
+        assertThat(CsvUtils.parse("\"Jane\",Doe,,,\r\n"))
+                .containsExactly(List.of("Jane", "Doe", "", "", ""));
+        assertThat(CsvUtils.parse("\"Jane\""))
+                .containsExactly(List.of("Jane"));
+    }
 }

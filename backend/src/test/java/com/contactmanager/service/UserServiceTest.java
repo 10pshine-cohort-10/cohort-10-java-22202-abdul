@@ -29,6 +29,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -240,20 +241,20 @@ class UserServiceTest {
     void loginTrimsAndLowercasesEmailIdentifier() {
         when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.of(savedUser()));
         when(passwordEncoder.matches("password123", "$2a$10$hashed")).thenReturn(true);
-        when(jwtService.generateToken("1")).thenReturn("jwt-token");
+        when(jwtService.generateToken("1", 0)).thenReturn("jwt-token");
         when(jwtService.getExpirationSeconds()).thenReturn(3600L);
 
         userService.login(new LoginRequest("  JANE@EXAMPLE.COM  ", "password123"));
 
         verify(userRepository).findByEmail("jane@example.com");
-        verify(jwtService).generateToken("1");
+        verify(jwtService).generateToken("1", 0);
     }
 
     @Test
     void logsInWithEmailAndReturnsToken() {
         when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.of(savedUser()));
         when(passwordEncoder.matches("password123", "$2a$10$hashed")).thenReturn(true);
-        when(jwtService.generateToken("1")).thenReturn("jwt-token");
+        when(jwtService.generateToken("1", 0)).thenReturn("jwt-token");
         when(jwtService.getExpirationSeconds()).thenReturn(3600L);
 
         LoginResponse response = userService.login(new LoginRequest("jane@example.com", "password123"));
@@ -268,7 +269,7 @@ class UserServiceTest {
         when(userRepository.findByEmail("9876543210")).thenReturn(Optional.empty());
         when(userRepository.findByPhone("9876543210")).thenReturn(Optional.of(savedUser()));
         when(passwordEncoder.matches("password123", "$2a$10$hashed")).thenReturn(true);
-        when(jwtService.generateToken("1")).thenReturn("jwt-token");
+        when(jwtService.generateToken("1", 0)).thenReturn("jwt-token");
         when(jwtService.getExpirationSeconds()).thenReturn(3600L);
 
         LoginResponse response = userService.login(new LoginRequest("9876543210", "password123"));
@@ -284,7 +285,7 @@ class UserServiceTest {
         assertThatThrownBy(() -> userService.login(new LoginRequest("jane@example.com", "wrong-password")))
                 .isInstanceOf(BadCredentialsException.class);
 
-        verify(jwtService, never()).generateToken(any());
+        verify(jwtService, never()).generateToken(any(), anyInt());
     }
 
     @Test
@@ -301,7 +302,22 @@ class UserServiceTest {
         verify(userRepository).save(captor.capture());
         assertThat(captor.getValue().getPasswordHash()).isEqualTo("$2a$10$newhash");
         assertThat(captor.getValue().getPasswordHash()).doesNotContain("newPass123");
+        assertThat(captor.getValue().getTokenVersion()).isEqualTo(1);
         verify(passwordEncoder).encode("newPass123");
+    }
+
+    @Test
+    void loginUsesCurrentTokenVersionAfterPasswordChange() {
+        User user = savedUser();
+        user.setTokenVersion(2);
+        when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("password123", "$2a$10$hashed")).thenReturn(true);
+        when(jwtService.generateToken("1", 2)).thenReturn("jwt-token");
+        when(jwtService.getExpirationSeconds()).thenReturn(3600L);
+
+        userService.login(new LoginRequest("jane@example.com", "password123"));
+
+        verify(jwtService).generateToken("1", 2);
     }
 
     @Test
@@ -357,6 +373,6 @@ class UserServiceTest {
         // Still performs a BCrypt comparison against a dummy hash so the path
         // costs the same as a wrong password (no account-existence timing signal).
         verify(passwordEncoder).matches(any(), any());
-        verify(jwtService, never()).generateToken(any());
+        verify(jwtService, never()).generateToken(any(), anyInt());
     }
 }

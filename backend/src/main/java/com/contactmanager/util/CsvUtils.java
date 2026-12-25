@@ -19,6 +19,7 @@ public final class CsvUtils {
         List<String> row = new ArrayList<>();
         StringBuilder field = new StringBuilder();
         boolean inQuotes = false;
+        boolean afterClosingQuote = false;
         int index = 0;
         int length = csv.length();
 
@@ -31,11 +32,32 @@ public final class CsvUtils {
                         index += 2;
                     } else {
                         inQuotes = false;
+                        afterClosingQuote = true;
                         index++;
                     }
                 } else {
                     field.append(current);
                     index++;
+                }
+            } else if (afterClosingQuote) {
+                if (current == ',') {
+                    row.add(field.toString());
+                    field.setLength(0);
+                    afterClosingQuote = false;
+                    index++;
+                } else if (current == '\r' || current == '\n') {
+                    row.add(field.toString());
+                    field.setLength(0);
+                    rows.add(row);
+                    row = new ArrayList<>();
+                    afterClosingQuote = false;
+                    if (current == '\r' && index + 1 < length && csv.charAt(index + 1) == '\n') {
+                        index++;
+                    }
+                    index++;
+                } else {
+                    throw new IllegalArgumentException(
+                            "Malformed CSV: unexpected character after closing quote");
                 }
             } else if (current == '"' && field.length() == 0) {
                 inQuotes = true;

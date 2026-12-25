@@ -249,6 +249,18 @@ class ContactCsvServiceTest {
     }
 
     @Test
+    void rejectsUnexpectedCharactersAfterClosingQuote() {
+        String content = "firstName,lastName,title,emails,phones\r\n"
+                + "\"Jane\"x,Doe,,,\r\n";
+
+        assertThatThrownBy(() -> csvService.importContacts(csvFile(content), 5L))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("closing quote");
+
+        verifyNoInteractions(contactService);
+    }
+
+    @Test
     void rejectsInvalidHeader() {
         assertThatThrownBy(() -> csvService.importContacts(
                 csvFile("name,lastName\r\nJane,Doe\r\n"), 5L))

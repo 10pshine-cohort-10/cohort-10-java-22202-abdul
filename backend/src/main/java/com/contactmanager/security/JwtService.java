@@ -46,11 +46,16 @@ public class JwtService {
     }
 
     public String generateToken(String subject) {
+        return generateToken(subject, 0);
+    }
+
+    public String generateToken(String subject, int tokenVersion) {
         try {
             Instant now = Instant.now();
             Map<String, Object> header = Map.of("alg", "HS256", "typ", "JWT");
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("sub", subject);
+            payload.put("ver", tokenVersion);
             payload.put("iat", now.getEpochSecond());
             payload.put("exp", now.plusMillis(expirationMs).getEpochSecond());
 
@@ -64,6 +69,10 @@ public class JwtService {
     }
 
     public String extractSubject(String token) {
+        return extractClaims(token).subject();
+    }
+
+    public TokenClaims extractClaims(String token) {
         try {
             String[] parts = token.split("\\.");
             if (parts.length != 3) {
@@ -91,7 +100,16 @@ public class JwtService {
             if (subject == null) {
                 throw new IllegalArgumentException("Missing subject");
             }
-            return subject.toString();
+
+            int tokenVersion = 0;
+            Object version = payload.get("ver");
+            if (version != null) {
+                if (!(version instanceof Number versionNumber) || versionNumber.intValue() < 0) {
+                    throw new IllegalArgumentException("Invalid token version");
+                }
+                tokenVersion = versionNumber.intValue();
+            }
+            return new TokenClaims(subject.toString(), tokenVersion);
         } catch (IllegalArgumentException exception) {
             throw exception;
         } catch (Exception exception) {
@@ -101,11 +119,14 @@ public class JwtService {
 
     public boolean isValid(String token) {
         try {
-            extractSubject(token);
+            extractClaims(token);
             return true;
         } catch (RuntimeException exception) {
             return false;
         }
+    }
+
+    public record TokenClaims(String subject, int tokenVersion) {
     }
 
     private String sign(String input) {

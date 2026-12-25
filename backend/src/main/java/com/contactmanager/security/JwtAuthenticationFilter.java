@@ -1,5 +1,7 @@
 package com.contactmanager.security;
 
+import com.contactmanager.entity.User;
+import com.contactmanager.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,9 +29,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtService jwtService;
+    private final UserRepository userRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
         this.jwtService = jwtService;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -41,12 +45,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (header != null && header.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())) {
             String token = header.substring(BEARER_PREFIX.length());
             try {
-                String subject = jwtService.extractSubject(token);
-                UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(
-                                subject, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
-                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                JwtService.TokenClaims claims = jwtService.extractClaims(token);
+                Long userId = Long.valueOf(claims.subject());
+                User user = userRepository.findById(userId).orElse(null);
+                if (user == null || user.getTokenVersion() != claims.tokenVersion()) {
+                    SecurityContextHolder.clearContext();
+                    log.debug("Rejected bearer token: credential is no longer valid");
+                } else {
+                    UsernamePasswordAuthenticationToken authentication =
+                            new UsernamePasswordAuthenticationToken(
+                                    claims.subject(), null,
+                                    List.of(new SimpleGrantedAuthority("ROLE_USER")));
+                    authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                }
             } catch (RuntimeException exception) {
                 SecurityContextHolder.clearContext();
                 log.debug("Rejected bearer token: {}", exception.getMessage());

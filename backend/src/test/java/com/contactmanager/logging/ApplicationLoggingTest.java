@@ -126,7 +126,7 @@ class ApplicationLoggingTest {
 
             when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.of(saved));
             when(passwordEncoder.matches("password123", "$2a$10$hashed")).thenReturn(true);
-            when(jwtService.generateToken("1")).thenReturn("jwt-token");
+            when(jwtService.generateToken("1", 0)).thenReturn("jwt-token");
             when(jwtService.getExpirationSeconds()).thenReturn(3600L);
             userService.login(new LoginRequest("jane@example.com", "password123"));
 
@@ -178,6 +178,7 @@ class ApplicationLoggingTest {
             existing.setId(10L);
             existing.setUser(owner);
             when(contactRepository.findByIdAndUserId(10L, 5L)).thenReturn(Optional.of(existing));
+            when(contactRepository.findByIdAndUserIdForUpdate(10L, 5L)).thenReturn(Optional.of(existing));
             contactService.update(10L,
                     new ContactRequest("Janet", "Smith", null, null, null), 5L);
             contactService.delete(10L, 5L);

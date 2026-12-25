@@ -1,9 +1,11 @@
 package com.contactmanager.repository;
 
 import com.contactmanager.entity.Contact;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -15,6 +17,11 @@ public interface ContactRepository extends JpaRepository<Contact, Long> {
     List<Contact> findAllByUserId(Long userId);
 
     Optional<Contact> findByIdAndUserId(Long id, Long userId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Contact c where c.id = :id and c.user.id = :userId")
+    Optional<Contact> findByIdAndUserIdForUpdate(@Param("id") Long id,
+                                                 @Param("userId") Long userId);
 
     @Query("""
             select c from Contact c

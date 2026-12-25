@@ -2,6 +2,7 @@ package com.contactmanager.controller;
 
 import com.contactmanager.exception.GlobalExceptionHandler;
 import com.contactmanager.exception.UploadExceptionHandler;
+import com.contactmanager.repository.UserRepository;
 import com.contactmanager.security.AuthSecurityConfig;
 import com.contactmanager.security.JwtService;
 import com.contactmanager.security.SecurityConfig;
@@ -36,6 +37,9 @@ class ContactCsvSecurityTest {
 
     @MockBean
     private JwtService jwtService;
+
+    @MockBean
+    private UserRepository userRepository;
 
     @Test
     void exportRequiresAuthentication() throws Exception {

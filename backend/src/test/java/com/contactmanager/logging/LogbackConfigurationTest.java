@@ -47,6 +47,8 @@ class LogbackConfigurationTest {
                     .isInstanceOf(SizeAndTimeBasedRollingPolicy.class);
 
             assertThat(root.isInfoEnabled()).isTrue();
+            assertThat(context.getLogger("org.hibernate.engine.jdbc.spi.SqlExceptionHelper").getLevel())
+                    .isEqualTo(Level.OFF);
         } finally {
             context.stop();
             if (previousLogPath == null) {

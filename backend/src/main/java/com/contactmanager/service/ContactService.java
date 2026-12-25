@@ -80,7 +80,7 @@ public class ContactService {
 
     @Transactional
     public ContactResponse update(Long contactId, ContactRequest request, Long userId) {
-        Contact contact = contactRepository.findByIdAndUserId(contactId, userId)
+        Contact contact = contactRepository.findByIdAndUserIdForUpdate(contactId, userId)
                 .orElseThrow(() -> {
                     log.warn("Contact id={} not found for userId={}", contactId, userId);
                     return new ResourceNotFoundException("Contact not found");
@@ -211,6 +211,7 @@ public class ContactService {
 
     private ContactPageResponse toPageResponse(Page<Contact> page) {
         List<ContactResponse> content = page.getContent().stream().map(this::toResponse).toList();
+        boolean last = (long) page.getNumber() + 1 >= page.getTotalPages();
         return new ContactPageResponse(
                 content,
                 page.getNumber(),
@@ -218,7 +219,7 @@ public class ContactService {
                 page.getTotalElements(),
                 page.getTotalPages(),
                 page.isFirst(),
-                page.isLast());
+                last);
     }
 
     private static void validatePagination(int page, int size) {

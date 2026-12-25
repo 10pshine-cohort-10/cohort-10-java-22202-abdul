@@ -122,7 +122,7 @@ public class UserService {
             throw new BadCredentialsException("Invalid credentials");
         }
 
-        String token = jwtService.generateToken(String.valueOf(user.getId()));
+        String token = jwtService.generateToken(String.valueOf(user.getId()), user.getTokenVersion());
         log.info("Authentication succeeded for userId={}", user.getId());
 
         return new LoginResponse(token, "Bearer", jwtService.getExpirationSeconds());
@@ -146,6 +146,7 @@ public class UserService {
         }
 
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
         log.info("Password changed for userId={}", userId);
     }
