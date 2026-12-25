@@ -235,7 +235,10 @@ Response (`200 OK`):
 }
 ```
 
-A missing account returns `404 Not Found`.
+If the token's account no longer exists, authentication rejects the request
+with `401 Unauthorized` before this endpoint runs. The `404 Not Found` from the
+profile service applies only when the account disappears after authentication
+succeeds.
 
 ### Change password
 
@@ -252,6 +255,8 @@ A missing account returns `404 Not Found`.
 - `currentPassword` is verified with BCrypt.
 - `newPassword` must match `confirmPassword`, be 8-100 characters, at most 72
   UTF-8 bytes, and differ from the current password.
+- Changing the password invalidates existing tokens for the account; see
+  `docs/JWT_AUTH.md` for rolling-deployment caveats.
 - Passwords are never logged.
 
 Response (`200 OK`):

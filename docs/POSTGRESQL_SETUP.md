@@ -46,6 +46,19 @@ role create tables in the `public` schema. Run the following while connected to
 GRANT ALL ON SCHEMA public TO cms_user;
 ```
 
+`GRANT ALL ON SCHEMA public` does not make `cms_user` the owner of tables
+created by another role (for example `postgres`). With
+`spring.jpa.hibernate.ddl-auto=update`, Hibernate can only add new columns
+(such as `users.token_version`) to tables owned by the application user, and a
+failed schema update does not stop startup. If existing tables have a different
+owner, run the migration as that owner:
+
+```sql
+ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version integer;
+```
+
+or transfer ownership of the tables to `cms_user` before starting the backend.
+
 Then use `cms_user` for `DB_USERNAME` and `change-me` for `DB_PASSWORD`.
 
 ## 3. Provide the credentials as environment variables
@@ -84,6 +97,15 @@ no longer shows a datasource/Hikari connection error). You can also check:
 Invoke-RestMethod http://localhost:8080/actuator/health
 ```
 
+`/actuator/health` only verifies the datasource connection, not that mapped
+columns exist. After upgrading an existing database, confirm schema updates ran
+(see the Schema management section) with:
+
+```sql
+SELECT column_name FROM information_schema.columns
+WHERE table_name = 'users' AND column_name = 'token_version';
+```
+
 Use the `dev` profile only when you need to debug the generated SQL:
 
 ```powershell
@@ -97,7 +119,9 @@ The `dev` profile (see `application-dev.yml`) enables `show-sql` and
 
 `spring.jpa.hibernate.ddl-auto` is set to `update` for the development
 environment: Hibernate adds missing tables/columns without dropping existing
-data. Do not use `create` or `create-drop` against a shared database.
+data. Do not use `create` or `create-drop` against a shared database. Hibernate
+can only alter tables owned by the application database role; see section 2 for
+the `users.token_version` migration on existing databases.
 
 ## Notes
 

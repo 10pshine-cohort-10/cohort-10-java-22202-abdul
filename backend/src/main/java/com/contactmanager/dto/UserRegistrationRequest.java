@@ -20,8 +20,8 @@ public record UserRegistrationRequest(
         @Size(max = 255, message = "email must be at most 255 characters")
         String email,
 
-        @Pattern(regexp = "^(?=(?:\\D*\\d){7,20}\\D*$)[\\d+()\\-\\s]{1,20}$",
-                message = "phone must contain 7-20 digits and may include +, -, spaces or parentheses")
+        @Pattern(regexp = "^(?:\\s*|(?=(?:\\D*\\d){7,20}\\D*$)[\\d+()\\-\\s]{1,20})$",
+                message = "phone must contain 7-20 digits and be at most 20 characters including +, -, spaces or parentheses")
         String phone,
 
         @NotBlank(message = "password is required")

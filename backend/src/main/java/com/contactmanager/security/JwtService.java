@@ -1,5 +1,6 @@
 package com.contactmanager.security;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -86,9 +87,8 @@ public class JwtService {
                 throw new IllegalArgumentException("Invalid signature");
             }
 
-            @SuppressWarnings("unchecked")
-            Map<String, Object> payload =
-                    objectMapper.readValue(DECODER.decode(parts[1]), Map.class);
+            Map<String, Object> payload = objectMapper.readValue(
+                    DECODER.decode(parts[1]), new TypeReference<Map<String, Object>>() { });
 
             Object expiration = payload.get("exp");
             if (!(expiration instanceof Number number)

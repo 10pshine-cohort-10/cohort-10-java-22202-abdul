@@ -30,7 +30,7 @@ public class AuthSecurityConfig {
                                                       ObjectMapper objectMapper,
                                                       UserRepository userRepository) throws Exception {
         JwtAuthenticationFilter jwtAuthenticationFilter =
-                new JwtAuthenticationFilter(jwtService, userRepository);
+                new JwtAuthenticationFilter(jwtService, userRepository, objectMapper);
         JwtAuthenticationEntryPoint authenticationEntryPoint = new JwtAuthenticationEntryPoint(objectMapper);
 
         http

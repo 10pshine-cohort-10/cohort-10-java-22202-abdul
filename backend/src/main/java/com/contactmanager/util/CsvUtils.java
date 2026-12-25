@@ -84,7 +84,7 @@ public final class CsvUtils {
         if (inQuotes) {
             throw new IllegalArgumentException("Malformed CSV: unterminated quoted field");
         }
-        if (field.length() > 0 || !row.isEmpty()) {
+        if (field.length() > 0 || !row.isEmpty() || afterClosingQuote) {
             row.add(field.toString());
             rows.add(row);
         }

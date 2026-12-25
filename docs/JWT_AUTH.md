@@ -39,10 +39,24 @@ without revealing whether the account exists.
 
 ## Token format and expiry
 
-- Algorithm: HS256 (HMAC-SHA256), `sub` = user id, `iat` / `exp` claims.
+- Algorithm: HS256 (HMAC-SHA256), `sub` = user id, `ver` = token version, `iat` / `exp` claims.
 - Default expiry: **1 hour** (`JWT_EXPIRATION_MS=3600000`).
 - On expiry the token is rejected and the client must log in again.
 - The signature is compared in constant time; tampered or malformed tokens are rejected.
+
+## Token revocation and password changes
+
+- Each token carries a `ver` claim matching the user's stored `token_version`.
+- `PUT /api/users/change-password` increments `token_version`, so tokens issued
+  before the change are rejected with `401` by `JwtAuthenticationFilter`.
+- Revocation is enforced only by backend instances that check the stored token
+  version. During a rolling deployment or rollback where an older instance
+  still serves protected traffic, pre-change tokens can be accepted. Upgrade
+  all serving instances before relying on revocation, or rotate `JWT_SECRET` at
+  cutover to invalidate every existing token.
+- Existing databases must have the `users.token_version` column; otherwise
+  login and bearer authentication cannot load the user. See
+  `docs/POSTGRESQL_SETUP.md` for the additive migration.
 
 ## Environment variables
 

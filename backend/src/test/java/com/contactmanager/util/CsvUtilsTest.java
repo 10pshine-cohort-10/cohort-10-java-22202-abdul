@@ -82,6 +82,13 @@ class CsvUtilsTest {
     }
 
     @Test
+    void preservesEmptyQuotedRecordAtEndOfInput() {
+        assertThat(CsvUtils.parse("\"\"")).containsExactly(List.of(""));
+        assertThat(CsvUtils.parse("\"\"\r\n")).containsExactly(List.of(""));
+        assertThat(CsvUtils.parse("a,\"\"")).containsExactly(List.of("a", ""));
+    }
+
+    @Test
     void rejectsUnexpectedCharactersAfterClosingQuote() {
         assertThatThrownBy(() -> CsvUtils.parse("\"Jane\"x,Doe,,,\r\n"))
                 .isInstanceOf(IllegalArgumentException.class)

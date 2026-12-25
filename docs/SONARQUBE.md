@@ -36,8 +36,8 @@ Wait until http://localhost:9000 is available, then sign in with the default
 `admin` / `admin` credentials and change the password when prompted.
 
 Alternative: use an existing SonarQube server and point `SONAR_HOST_URL` at it.
-A native (non-Docker) install needs Java 17/21 plus a supported PostgreSQL;
-Docker or SonarCloud is simpler.
+A native (non-Docker) install of SonarQube Server 2026.1 LTA needs JDK 21 or 25
+plus a supported PostgreSQL; Docker or SonarCloud is simpler.
 
 ### Option B: SonarCloud (no Docker)
 
@@ -47,7 +47,10 @@ Use this when Docker is unavailable. SonarCloud is free for public repos.
 2. **+ > Analyze new project**, import this repository, and use the free plan.
 3. Copy the **organization key** and the **project key** SonarCloud shows.
 4. **My Account > Security > Generate Tokens** and copy the token.
-5. Run from `backend/`, passing the organization and unique project key
+5. In the project, open **Administration > Analysis Method** and turn off
+   **Automatic Analysis** if it is enabled (SonarQube Cloud rejects Maven
+   scanner uploads while automatic analysis is on).
+6. Run from `backend/`, passing the organization and unique project key
    (this overrides the key in `pom.xml`):
 
 ```powershell

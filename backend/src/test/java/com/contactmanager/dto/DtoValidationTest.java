@@ -50,6 +50,21 @@ class DtoValidationTest {
     }
 
     @Test
+    void phoneExceedingTwentyCharactersIsRejected() {
+        assertThat(violationsFor(new ContactPhoneDTO("mobile", "1234567890 1234567890"))).isNotZero();
+        assertThat(violationsFor(
+                new UserRegistrationRequest("Jane", "Doe", null, "1234567890 1234567890", "password123")))
+                .isNotZero();
+    }
+
+    @Test
+    void registrationWithEmailAndEmptyPhoneIsAccepted() {
+        assertThat(violationsFor(
+                new UserRegistrationRequest("Jane", "Doe", "jane@example.com", "", "password123")))
+                .isZero();
+    }
+
+    @Test
     void passwordWithinSeventyTwoBytesIsAccepted() {
         assertThat(violationsFor(
                 new UserRegistrationRequest("Jane", "Doe", "jane@example.com", null, "a".repeat(72))))
