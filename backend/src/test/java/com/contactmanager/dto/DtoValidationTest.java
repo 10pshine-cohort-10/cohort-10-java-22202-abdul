@@ -50,6 +50,21 @@ class DtoValidationTest {
     }
 
     @Test
+    void phoneExceedingTwentyCharactersIsRejected() {
+        assertThat(violationsFor(new ContactPhoneDTO("mobile", "1234567890 1234567890"))).isNotZero();
+        assertThat(violationsFor(
+                new UserRegistrationRequest("Jane", "Doe", null, "1234567890 1234567890", "password123")))
+                .isNotZero();
+    }
+
+    @Test
+    void registrationWithEmailAndEmptyPhoneIsAccepted() {
+        assertThat(violationsFor(
+                new UserRegistrationRequest("Jane", "Doe", "jane@example.com", "", "password123")))
+                .isZero();
+    }
+
+    @Test
     void passwordWithinSeventyTwoBytesIsAccepted() {
         assertThat(violationsFor(
                 new UserRegistrationRequest("Jane", "Doe", "jane@example.com", null, "a".repeat(72))))
@@ -68,6 +83,27 @@ class DtoValidationTest {
     void loginPasswordOverSeventyTwoBytesIsRejected() {
         assertThat(violationsFor(new LoginRequest("jane@example.com", "a".repeat(73)))).isNotZero();
         assertThat(violationsFor(new LoginRequest("jane@example.com", "a".repeat(72)))).isZero();
+    }
+
+    @Test
+    void changePasswordMismatchIsRejected() {
+        assertThat(violationsFor(
+                new ChangePasswordRequest("currentPass1", "newPass123", "otherPass123")))
+                .isNotZero();
+    }
+
+    @Test
+    void changePasswordOverSeventyTwoBytesIsRejected() {
+        String tooLong = "a".repeat(73);
+        assertThat(violationsFor(new ChangePasswordRequest("currentPass1", tooLong, tooLong)))
+                .isNotZero();
+    }
+
+    @Test
+    void validChangePasswordIsAccepted() {
+        assertThat(violationsFor(
+                new ChangePasswordRequest("currentPass1", "newPass123", "newPass123")))
+                .isZero();
     }
 
     @Test

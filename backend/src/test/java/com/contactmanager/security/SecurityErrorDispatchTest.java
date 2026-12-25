@@ -1,6 +1,7 @@
 package com.contactmanager.security;
 
 import com.contactmanager.controller.UserController;
+import com.contactmanager.repository.UserRepository;
 import com.contactmanager.service.UserService;
 import jakarta.servlet.DispatcherType;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,9 @@ class SecurityErrorDispatchTest {
 
     @MockBean
     private JwtService jwtService;
+
+    @MockBean
+    private UserRepository userRepository;
 
     @Test
     void errorDispatchIsNotRejectedByAuthorization() throws Exception {

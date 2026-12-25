@@ -30,6 +30,7 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         objectMapper.writeValue(response.getOutputStream(),
-                new ErrorResponse(Instant.now(), 401, "Unauthorized", "Authentication required"));
+                new ErrorResponse(Instant.now(), 401, "Unauthorized", "Authentication required",
+                        request.getRequestURI()));
     }
 }
