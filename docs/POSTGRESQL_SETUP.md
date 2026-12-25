@@ -51,16 +51,25 @@ created by another role (for example `postgres`), and it does not grant
 privileges on existing tables. With `spring.jpa.hibernate.ddl-auto=update`,
 Hibernate can only add new columns (such as `users.token_version`) to tables
 owned by the application user, and a failed schema update does not stop
-startup. If existing tables have a different owner, run the migration as that
-owner and grant `cms_user` access to the existing tables and sequences:
+startup. If existing ContactManager tables have a different owner, run the
+migration as that owner and grant `cms_user` access only to those tables:
 
 ```sql
 ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version integer;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO cms_user;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO cms_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+    users, contacts, contact_emails, contact_phones TO cms_user;
 ```
 
-Alternatively, transfer ownership of the tables and sequences to `cms_user`
+If the tables use separate ID sequences (`users_id_seq`, `contacts_id_seq`,
+`contact_emails_id_seq`, `contact_phones_id_seq`), also grant:
+
+```sql
+GRANT USAGE, SELECT ON SEQUENCE
+    users_id_seq, contacts_id_seq, contact_emails_id_seq, contact_phones_id_seq
+    TO cms_user;
+```
+
+Alternatively, transfer ownership of those tables and sequences to `cms_user`
 before starting the backend.
 
 Then use `cms_user` for `DB_USERNAME` and `change-me` for `DB_PASSWORD`.
@@ -121,7 +130,9 @@ Use the `dev` profile only when you need to debug the generated SQL:
 ```
 
 The `dev` profile (see `application-dev.yml`) enables `show-sql` and
-`org.hibernate.SQL` / bind-parameter logging. SQL logging stays off by default.
+`org.hibernate.SQL` logging (formatted SQL) and sets `com.contactmanager` to
+`DEBUG`; bind-parameter logging remains disabled. SQL logging stays off by
+default.
 
 ## Schema management
 
