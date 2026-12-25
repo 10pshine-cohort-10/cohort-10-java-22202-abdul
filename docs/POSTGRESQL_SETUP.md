@@ -47,17 +47,21 @@ GRANT ALL ON SCHEMA public TO cms_user;
 ```
 
 `GRANT ALL ON SCHEMA public` does not make `cms_user` the owner of tables
-created by another role (for example `postgres`). With
-`spring.jpa.hibernate.ddl-auto=update`, Hibernate can only add new columns
-(such as `users.token_version`) to tables owned by the application user, and a
-failed schema update does not stop startup. If existing tables have a different
-owner, run the migration as that owner:
+created by another role (for example `postgres`), and it does not grant
+privileges on existing tables. With `spring.jpa.hibernate.ddl-auto=update`,
+Hibernate can only add new columns (such as `users.token_version`) to tables
+owned by the application user, and a failed schema update does not stop
+startup. If existing tables have a different owner, run the migration as that
+owner and grant `cms_user` access to the existing tables and sequences:
 
 ```sql
 ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version integer;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO cms_user;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO cms_user;
 ```
 
-or transfer ownership of the tables to `cms_user` before starting the backend.
+Alternatively, transfer ownership of the tables and sequences to `cms_user`
+before starting the backend.
 
 Then use `cms_user` for `DB_USERNAME` and `change-me` for `DB_PASSWORD`.
 
@@ -99,11 +103,15 @@ Invoke-RestMethod http://localhost:8080/actuator/health
 
 `/actuator/health` only verifies the datasource connection, not that mapped
 columns exist. After upgrading an existing database, confirm schema updates ran
-(see the Schema management section) with:
+(see the Schema management section). Filter by the schema that contains the
+application's `users` table (default `public`; adjust if `DB_URL` selects
+another schema):
 
 ```sql
-SELECT column_name FROM information_schema.columns
-WHERE table_name = 'users' AND column_name = 'token_version';
+SELECT table_schema, column_name FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND table_name = 'users'
+  AND column_name = 'token_version';
 ```
 
 Use the `dev` profile only when you need to debug the generated SQL:

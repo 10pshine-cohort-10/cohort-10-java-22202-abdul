@@ -17,11 +17,13 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+import org.springframework.transaction.TransactionException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Reads a "Bearer" token from the Authorization header, validates it and puts
@@ -32,6 +34,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
     private static final String BEARER_PREFIX = "Bearer ";
+    private static final Set<String> PUBLIC_PATHS = Set.of(
+            "/api/auth/register", "/api/auth/login", "/api/health");
 
     private final JwtService jwtService;
     private final UserRepository userRepository;
@@ -43,6 +47,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
         this.objectMapper = objectMapper;
+    }
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        String contextPath = request.getContextPath();
+        if (contextPath != null && !contextPath.isEmpty() && path.startsWith(contextPath)) {
+            path = path.substring(contextPath.length());
+        }
+        return PUBLIC_PATHS.contains(path);
     }
 
     @Override
@@ -67,7 +81,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 User user;
                 try {
                     user = userRepository.findById(userId).orElse(null);
-                } catch (DataAccessException exception) {
+                } catch (DataAccessException | TransactionException exception) {
                     log.error("Authentication user lookup failed", exception);
                     SecurityContextHolder.clearContext();
                     writeServerError(request, response);

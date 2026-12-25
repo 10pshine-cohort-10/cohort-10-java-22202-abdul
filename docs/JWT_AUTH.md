@@ -51,9 +51,17 @@ without revealing whether the account exists.
   before the change are rejected with `401` by `JwtAuthenticationFilter`.
 - Revocation is enforced only by backend instances that check the stored token
   version. During a rolling deployment or rollback where an older instance
-  still serves protected traffic, pre-change tokens can be accepted. Upgrade
-  all serving instances before relying on revocation, or rotate `JWT_SECRET` at
-  cutover to invalidate every existing token.
+  still serves traffic:
+  - pre-change tokens can still be accepted, because older instances do not
+    check the stored version;
+  - tokens issued by an older instance omit `ver`, which upgraded instances
+    read as version 0. Accounts whose password has already changed (stored
+    version > 0) receive `401` for those tokens even though login succeeded.
+  Keep login and protected traffic on compatible instances during cutover, and
+  have clients log in again through the upgraded issuer after cutover or on
+  return from rollback. Rotating `JWT_SECRET` invalidates old tokens at
+  cutover but does not fix this mismatch for tokens freshly issued by an older
+  instance.
 - Existing databases must have the `users.token_version` column; otherwise
   login and bearer authentication cannot load the user. See
   `docs/POSTGRESQL_SETUP.md` for the additive migration.

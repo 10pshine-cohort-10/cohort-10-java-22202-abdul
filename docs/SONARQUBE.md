@@ -36,8 +36,10 @@ Wait until http://localhost:9000 is available, then sign in with the default
 `admin` / `admin` credentials and change the password when prompted.
 
 Alternative: use an existing SonarQube server and point `SONAR_HOST_URL` at it.
-A native (non-Docker) install of SonarQube Server 2026.1 LTA needs JDK 21 or 25
-plus a supported PostgreSQL; Docker or SonarCloud is simpler.
+A native (non-Docker) install of SonarQube Server 2026.1 LTA needs JDK 21 or 25.
+It uses the embedded H2 database by default, which is fine for local
+evaluation (not production). Production installs need PostgreSQL, Oracle, or
+Microsoft SQL Server; Docker or SonarCloud is simpler.
 
 ### Option B: SonarCloud (no Docker)
 
