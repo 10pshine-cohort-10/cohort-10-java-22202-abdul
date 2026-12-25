@@ -279,9 +279,10 @@ Levels: root `INFO`; `com.contactmanager` is `INFO` by default and `DEBUG`
 under the `dev` profile (which also enables Hibernate SQL logging).
 
 INFO covers startup, registration, login success, contact changes and password
-changes; WARN covers rejected requests and authentication failures; ERROR
-covers unexpected exceptions. Passwords, JWT tokens and contact personal data
-are never logged.
+changes; WARN covers rejected requests and failed login attempts; rejected
+bearer tokens are logged at DEBUG; ERROR covers unexpected exceptions
+(including authentication user-lookup failures). Passwords, JWT tokens and
+contact personal data are never logged.
 
 ## Error responses
 
