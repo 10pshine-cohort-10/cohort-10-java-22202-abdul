@@ -36,7 +36,12 @@ public class ContactCsvService {
     static final long MAX_FILE_SIZE_BYTES = 1_048_576L;
     static final int MAX_ROWS = 1000;
     static final int EXPORT_PAGE_SIZE = 100;
+    private static final int MAX_ENTRIES = 20;
     private static final int MAX_ERRORS = 20;
+    private static final String EMAIL_LIMIT_MESSAGE =
+            "a contact can have at most 20 email addresses";
+    private static final String PHONE_LIMIT_MESSAGE =
+            "a contact can have at most 20 phone numbers";
     private static final List<String> HEADER =
             List.of("firstName", "lastName", "title", "emails", "phones");
     private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
@@ -206,11 +211,13 @@ public class ContactCsvService {
         String title = CsvUtils.unguardFormula(row.get(2)).trim();
 
         List<ContactEmailDTO> emails = CsvUtils
-                .decodeEntries(CsvUtils.unguardFormula(row.get(3))).stream()
+                .decodeEntries(CsvUtils.unguardFormula(row.get(3)), MAX_ENTRIES, EMAIL_LIMIT_MESSAGE)
+                .stream()
                 .map(entry -> new ContactEmailDTO(entry[0], entry[1]))
                 .toList();
         List<ContactPhoneDTO> phones = CsvUtils
-                .decodeEntries(CsvUtils.unguardFormula(row.get(4))).stream()
+                .decodeEntries(CsvUtils.unguardFormula(row.get(4)), MAX_ENTRIES, PHONE_LIMIT_MESSAGE)
+                .stream()
                 .map(entry -> new ContactPhoneDTO(entry[0], entry[1]))
                 .toList();
 

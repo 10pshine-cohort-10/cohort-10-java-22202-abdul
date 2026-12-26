@@ -248,6 +248,24 @@ class ContactCsvServiceTest {
     }
 
     @Test
+    void rejectsRowsWithTooManyEmailOrPhoneEntries() {
+        String emails = "work:jane@work.com;".repeat(21);
+        String phones = "mobile:9876543210;".repeat(21);
+        String content = "firstName,lastName,title,emails,phones\r\n"
+                + "Jane,Doe,," + emails + ",\r\n"
+                + "John,Smith,,," + phones + "\r\n";
+
+        CsvImportResult result = csvService.importContacts(csvFile(content), 5L);
+
+        assertThat(result.imported()).isZero();
+        assertThat(result.failed()).isEqualTo(2);
+        assertThat(result.errors()).containsExactly(
+                "Row 2: a contact can have at most 20 email addresses",
+                "Row 3: a contact can have at most 20 phone numbers");
+        verifyNoInteractions(contactService);
+    }
+
+    @Test
     void rejectsWrongFileType() {
         MockMultipartFile file = new MockMultipartFile("file", "contacts.csv",
                 "application/pdf", "data".getBytes(StandardCharsets.UTF_8));

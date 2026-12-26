@@ -45,6 +45,16 @@ class CsvUtilsTest {
     }
 
     @Test
+    void decodeEntriesStopsAtMaximumEntryCount() {
+        assertThat(CsvUtils.decodeEntries("work:a@b.com;".repeat(20), 20, "too many entries"))
+                .hasSize(20);
+        assertThatThrownBy(() -> CsvUtils.decodeEntries(
+                "work:a@b.com;".repeat(21), 20, "too many entries"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("too many entries");
+    }
+
+    @Test
     void rejectsEntryWithoutLabelValueSeparator() {
         assertThatThrownBy(() -> CsvUtils.decodeEntries("not-an-entry"))
                 .isInstanceOf(IllegalArgumentException.class)

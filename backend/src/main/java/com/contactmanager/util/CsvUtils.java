@@ -177,24 +177,52 @@ public final class CsvUtils {
     }
 
     public static List<String[]> decodeEntries(String cell) {
+        return decodeEntries(cell, Integer.MAX_VALUE, "too many entries");
+    }
+
+    public static List<String[]> decodeEntries(String cell, int maxEntries, String limitMessage) {
         List<String[]> entries = new ArrayList<>();
         if (cell == null || cell.isBlank()) {
             return entries;
         }
-        for (String part : splitEscaped(cell, ';')) {
-            if (part.isBlank()) {
-                continue;
+        int length = cell.length();
+        int partStart = 0;
+        int index = 0;
+        while (true) {
+            if (index >= length) {
+                addDecodedEntry(entries, cell.substring(partStart), maxEntries, limitMessage);
+                break;
             }
-            int separator = indexOfUnescaped(part, ':');
-            if (separator < 0) {
-                throw new IllegalArgumentException("entries must use label:value format");
+            char current = cell.charAt(index);
+            if (current == '\\') {
+                index += 2;
+            } else if (current == ';') {
+                addDecodedEntry(entries, cell.substring(partStart, index), maxEntries, limitMessage);
+                partStart = index + 1;
+                index++;
+            } else {
+                index++;
             }
-            entries.add(new String[]{
-                    unescape(part.substring(0, separator)).trim(),
-                    unescape(part.substring(separator + 1)).trim()
-            });
         }
         return entries;
+    }
+
+    private static void addDecodedEntry(List<String[]> entries, String part,
+                                        int maxEntries, String limitMessage) {
+        if (part.isBlank()) {
+            return;
+        }
+        if (entries.size() >= maxEntries) {
+            throw new IllegalArgumentException(limitMessage);
+        }
+        int separator = indexOfUnescaped(part, ':');
+        if (separator < 0) {
+            throw new IllegalArgumentException("entries must use label:value format");
+        }
+        entries.add(new String[]{
+                unescape(part.substring(0, separator)).trim(),
+                unescape(part.substring(separator + 1)).trim()
+        });
     }
 
     private static String escapeEntry(String value) {
@@ -202,29 +230,6 @@ public final class CsvUtils {
                 .replace("\\", "\\\\")
                 .replace(";", "\\;")
                 .replace(":", "\\:");
-    }
-
-    private static List<String> splitEscaped(String value, char separator) {
-        List<String> parts = new ArrayList<>();
-        StringBuilder current = new StringBuilder();
-        boolean escaped = false;
-        for (int i = 0; i < value.length(); i++) {
-            char character = value.charAt(i);
-            if (escaped) {
-                current.append(character);
-                escaped = false;
-            } else if (character == '\\') {
-                current.append(character);
-                escaped = true;
-            } else if (character == separator) {
-                parts.add(current.toString());
-                current.setLength(0);
-            } else {
-                current.append(character);
-            }
-        }
-        parts.add(current.toString());
-        return parts;
     }
 
     private static int indexOfUnescaped(String value, char target) {
