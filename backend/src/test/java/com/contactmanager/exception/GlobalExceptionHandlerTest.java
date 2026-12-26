@@ -155,6 +155,16 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void tooManyRequestsPreservesStatusAndMessage() throws Exception {
+        mockMvc.perform(get("/test/too-many"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(429))
+                .andExpect(jsonPath("$.message")
+                        .value("Too many concurrent exports; try again later"));
+    }
+
+    @Test
     void unexpectedExceptionReturns500WithoutInternals() throws Exception {
         mockMvc.perform(get("/test/unexpected"))
                 .andExpect(status().isInternalServerError())
@@ -220,6 +230,13 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/unexpected")
         void unexpected() {
             throw new IllegalStateException("database password is hunter2");
+        }
+
+        @GetMapping("/too-many")
+        void tooMany() {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many concurrent exports; try again later");
         }
     }
 

@@ -44,7 +44,12 @@ the CSV page by page into a temporary file and streams it only once generation
 succeeds, so memory use stays bounded and a mid-export failure still returns a
 structured JSON error instead of a partial download. Pages are traversed by an
 immutable contact-ID cursor, so concurrent renames cannot cause contacts to be
-skipped or duplicated.
+skipped or duplicated. Each page is read in a repeatable-read transaction so a
+contact's fields and its email/phone entries come from one consistent snapshot
+and cannot mix values from different concurrent updates. Export staging uses
+the system temporary directory; at most 4 exports run at once by default
+(`app.csv.max-concurrent-exports`), and additional requests return
+`429 Too Many Requests` with a JSON error.
 
 ## Import response
 
@@ -68,13 +73,13 @@ by the authenticated user.
 
 ## Security
 
-- Uploaded content is never trusted; the whole file is parsed and each row is
-  validated before that row is saved.
-- **Formula injection:** exported cells starting with `=`, `+`, `-`, `@`, tab or
-  carriage return are prefixed with `'`. Exported cells starting with a literal
-  `'` are also prefixed with an extra `'` so the original apostrophe is
-  preserved. Import removes the guard/escape before validation, so values like
-  `=Alice` and `'=Alice` round-trip correctly.
+- Uploaded content is never trusted; the upload is parsed within the 1 MB and
+  1,000-row limits, and each row is validated before that row is saved.
+- **Formula injection:** exported cells starting with `=`, `+`, `-`, `@`, tab,
+  carriage return or newline are prefixed with `'`. Exported cells starting
+  with a literal `'` are also prefixed with an extra `'` so the original
+  apostrophe is preserved. Import removes the guard/escape before validation,
+  so values like `=Alice` and `'=Alice` round-trip correctly.
 - File extensions and content types are checked; only CSV-like uploads are
   accepted.
 - Passwords, tokens and file contents are not logged.

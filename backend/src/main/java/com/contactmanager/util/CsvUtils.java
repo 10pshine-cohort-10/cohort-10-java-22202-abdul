@@ -10,12 +10,16 @@ import java.util.List;
  */
 public final class CsvUtils {
 
-    private static final String FORMULA_TRIGGERS = "=+-@\t\r";
+    private static final String FORMULA_TRIGGERS = "=+-@\t\r\n";
 
     private CsvUtils() {
     }
 
     public static List<List<String>> parse(String csv) {
+        return parse(csv, Integer.MAX_VALUE);
+    }
+
+    public static List<List<String>> parse(String csv, int maxRecords) {
         List<List<String>> rows = new ArrayList<>();
         List<String> row = new ArrayList<>();
         StringBuilder field = new StringBuilder();
@@ -49,7 +53,7 @@ public final class CsvUtils {
                 } else if (current == '\r' || current == '\n') {
                     row.add(field.toString());
                     field.setLength(0);
-                    rows.add(row);
+                    addRecord(rows, row, maxRecords);
                     row = new ArrayList<>();
                     afterClosingQuote = false;
                     if (current == '\r' && index + 1 < length && csv.charAt(index + 1) == '\n') {
@@ -70,7 +74,7 @@ public final class CsvUtils {
             } else if (current == '\r' || current == '\n') {
                 row.add(field.toString());
                 field.setLength(0);
-                rows.add(row);
+                addRecord(rows, row, maxRecords);
                 row = new ArrayList<>();
                 if (current == '\r' && index + 1 < length && csv.charAt(index + 1) == '\n') {
                     index++;
@@ -87,9 +91,22 @@ public final class CsvUtils {
         }
         if (field.length() > 0 || !row.isEmpty() || afterClosingQuote) {
             row.add(field.toString());
-            rows.add(row);
+            addRecord(rows, row, maxRecords);
         }
         return rows;
+    }
+
+    private static void addRecord(List<List<String>> rows, List<String> row, int maxRecords) {
+        if (rows.size() >= maxRecords) {
+            throw new RecordLimitExceededException("CSV exceeds the maximum of " + maxRecords + " records");
+        }
+        rows.add(row);
+    }
+
+    public static class RecordLimitExceededException extends IllegalArgumentException {
+        public RecordLimitExceededException(String message) {
+            super(message);
+        }
     }
 
     public static void writeRow(Appendable output, List<String> row) throws IOException {

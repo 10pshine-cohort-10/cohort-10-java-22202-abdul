@@ -130,9 +130,10 @@ missing or foreign contact returns `404`.
 email and phone rows. A missing or foreign contact returns `404`.
 
 CSV import/export is available at `GET /api/contacts/export` and
-`POST /api/contacts/import` (multipart field `file`). Files are limited to 1 MB
-and 1000 rows; exported formula-like cells are guarded against CSV injection.
-See `docs/CSV_IMPORT_EXPORT.md` for the format and examples.
+`POST /api/contacts/import` (multipart field `file`). Uploads are limited to
+1 MB and 1000 contact rows; exports include all of the user's contacts and are
+guarded against CSV injection. See `docs/CSV_IMPORT_EXPORT.md` for the format
+and examples.
 
 ### Listing, searching and pagination
 
@@ -305,6 +306,9 @@ All errors use the same JSON shape:
 | 403 | Access denied |
 | 404 | Missing or inaccessible resource |
 | 409 | Duplicate resource or data conflict |
+| 413 | Upload exceeds the 1 MB limit |
+| 415 | Unsupported media type |
+| 429 | Too many concurrent CSV exports |
 | 500 | Unexpected server error |
 
 Unexpected errors are logged server-side. Stack traces, SQL statements, and

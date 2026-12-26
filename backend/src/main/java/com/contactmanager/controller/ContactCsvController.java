@@ -2,11 +2,14 @@ package com.contactmanager.controller;
 
 import com.contactmanager.dto.CsvImportResult;
 import com.contactmanager.service.ContactCsvService;
+import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
@@ -16,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -23,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.Principal;
+import java.util.concurrent.Semaphore;
 
 @RestController
 @RequestMapping("/api/contacts")
@@ -33,9 +38,17 @@ public class ContactCsvController {
             MediaType.parseMediaType("text/csv; charset=UTF-8");
 
     private final ContactCsvService contactCsvService;
+    private final Semaphore exportSlots;
 
-    public ContactCsvController(ContactCsvService contactCsvService) {
+    @Autowired
+    public ContactCsvController(ContactCsvService contactCsvService,
+                                @Value("${app.csv.max-concurrent-exports:4}") int maxConcurrentExports) {
+        this(contactCsvService, new Semaphore(Math.max(1, maxConcurrentExports)));
+    }
+
+    ContactCsvController(ContactCsvService contactCsvService, Semaphore exportSlots) {
         this.contactCsvService = contactCsvService;
+        this.exportSlots = exportSlots;
     }
 
     @GetMapping(value = "/export", produces = "text/csv")
@@ -43,8 +56,13 @@ public class ContactCsvController {
         Long userId = currentUserId(principal);
         log.info("Processing contact export request for userId={}", userId);
 
-        Path csvFile = Files.createTempFile("contacts-export-", ".csv");
+        if (!exportSlots.tryAcquire()) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many concurrent exports; try again later");
+        }
+        Path csvFile = null;
         try {
+            csvFile = Files.createTempFile("contacts-export-", ".csv");
             try (OutputStream fileOutput = Files.newOutputStream(csvFile)) {
                 contactCsvService.exportContacts(userId, fileOutput);
             }
@@ -57,7 +75,13 @@ public class ContactCsvController {
             response.setContentLengthLong(Files.size(csvFile));
             Files.copy(csvFile, response.getOutputStream());
         } finally {
-            Files.deleteIfExists(csvFile);
+            try {
+                if (csvFile != null) {
+                    Files.deleteIfExists(csvFile);
+                }
+            } finally {
+                exportSlots.release();
+            }
         }
     }
 

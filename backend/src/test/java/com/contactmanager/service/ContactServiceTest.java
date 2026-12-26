@@ -24,6 +24,8 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
@@ -337,6 +339,17 @@ class ContactServiceTest {
         assertThat(response).hasSize(1);
         assertThat(response.get(0).id()).isEqualTo(11L);
         assertThat(response.get(0).firstName()).isEqualTo("Jane");
+    }
+
+    @Test
+    void exportPageQueryUsesRepeatableReadIsolation() throws NoSuchMethodException {
+        Transactional annotation = ContactService.class
+                .getMethod("getContactsAfterId", Long.class, Long.class, int.class)
+                .getAnnotation(Transactional.class);
+
+        assertThat(annotation).isNotNull();
+        assertThat(annotation.isolation()).isEqualTo(Isolation.REPEATABLE_READ);
+        assertThat(annotation.readOnly()).isTrue();
     }
 
     @Test

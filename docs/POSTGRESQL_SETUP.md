@@ -46,18 +46,26 @@ role create tables in the `public` schema. Run the following while connected to
 GRANT ALL ON SCHEMA public TO cms_user;
 ```
 
+If `DB_URL` selects a different schema, replace `public` with that schema's
+name (and create the schema and grant it in the same way).
+
 `GRANT ALL ON SCHEMA public` does not make `cms_user` the owner of tables
 created by another role (for example `postgres`), and it does not grant
 privileges on existing tables. With `spring.jpa.hibernate.ddl-auto=update`,
 Hibernate can only add new columns (such as `users.token_version`) to tables
 owned by the application user, and a failed schema update does not stop
 startup. If existing ContactManager tables have a different owner, run the
-migration as that owner and grant `cms_user` access only to those tables:
+migration as that owner and grant `cms_user` access only to those tables.
+Replace `<schema>` with the schema that holds the application's tables
+(default `public`; if `DB_URL` selects another schema, use that schema's name).
+Qualifying each name ensures the statements target the application schema
+regardless of the operator session's `search_path`:
 
 ```sql
-ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version integer;
+ALTER TABLE <schema>.users ADD COLUMN IF NOT EXISTS token_version integer;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
-    users, contacts, contact_emails, contact_phones TO cms_user;
+    <schema>.users, <schema>.contacts, <schema>.contact_emails, <schema>.contact_phones
+    TO cms_user;
 ```
 
 If the tables use separate ID sequences (`users_id_seq`, `contacts_id_seq`,
@@ -65,7 +73,8 @@ If the tables use separate ID sequences (`users_id_seq`, `contacts_id_seq`,
 
 ```sql
 GRANT USAGE, SELECT ON SEQUENCE
-    users_id_seq, contacts_id_seq, contact_emails_id_seq, contact_phones_id_seq
+    <schema>.users_id_seq, <schema>.contacts_id_seq,
+    <schema>.contact_emails_id_seq, <schema>.contact_phones_id_seq
     TO cms_user;
 ```
 
@@ -112,13 +121,13 @@ Invoke-RestMethod http://localhost:8080/actuator/health
 
 `/actuator/health` only verifies the datasource connection, not that mapped
 columns exist. After upgrading an existing database, confirm schema updates ran
-(see the Schema management section). Filter by the schema that contains the
-application's `users` table (default `public`; adjust if `DB_URL` selects
-another schema):
+(see the Schema management section). Replace `<schema>` with the schema that
+contains the application's `users` table (default `public`; if `DB_URL` selects
+another schema, use that schema's name):
 
 ```sql
 SELECT table_schema, column_name FROM information_schema.columns
-WHERE table_schema = 'public'
+WHERE table_schema = '<schema>'
   AND table_name = 'users'
   AND column_name = 'token_version';
 ```

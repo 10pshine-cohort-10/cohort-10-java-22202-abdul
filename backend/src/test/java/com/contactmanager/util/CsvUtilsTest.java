@@ -55,10 +55,12 @@ class CsvUtilsTest {
     void sanitizesAndUnguardsFormulaCells() {
         assertThat(CsvUtils.sanitizeFormula("=1+1")).isEqualTo("'=1+1");
         assertThat(CsvUtils.sanitizeFormula("+123")).isEqualTo("'+123");
+        assertThat(CsvUtils.sanitizeFormula("\n=1+1")).isEqualTo("'\n=1+1");
         assertThat(CsvUtils.sanitizeFormula("Jane")).isEqualTo("Jane");
 
         assertThat(CsvUtils.unguardFormula("'=1+1")).isEqualTo("=1+1");
         assertThat(CsvUtils.unguardFormula("'+123")).isEqualTo("+123");
+        assertThat(CsvUtils.unguardFormula("'\n=1+1")).isEqualTo("\n=1+1");
         assertThat(CsvUtils.unguardFormula("'Jane")).isEqualTo("'Jane");
     }
 
@@ -86,6 +88,26 @@ class CsvUtilsTest {
         assertThat(CsvUtils.parse("\"\"")).containsExactly(List.of(""));
         assertThat(CsvUtils.parse("\"\"\r\n")).containsExactly(List.of(""));
         assertThat(CsvUtils.parse("a,\"\"")).containsExactly(List.of("a", ""));
+    }
+
+    @Test
+    void enforcesRecordLimitWhileParsing() {
+        String csv = "h1\r\n" + "a\r\nb\r\nc\r\n";
+
+        assertThatThrownBy(() -> CsvUtils.parse(csv, 2))
+                .isInstanceOf(CsvUtils.RecordLimitExceededException.class);
+        assertThat(CsvUtils.parse(csv, 4)).hasSize(4);
+    }
+
+    @Test
+    void recordLimitCountsQuotedMultilineFieldsAsSingleRecords() {
+        String csv = "a,\"line1\r\nline2\"\r\nb,c\r\n";
+
+        assertThat(CsvUtils.parse(csv, 2)).containsExactly(
+                List.of("a", "line1\r\nline2"),
+                List.of("b", "c"));
+        assertThatThrownBy(() -> CsvUtils.parse(csv, 1))
+                .isInstanceOf(CsvUtils.RecordLimitExceededException.class);
     }
 
     @Test

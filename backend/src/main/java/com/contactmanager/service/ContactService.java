@@ -20,6 +20,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -147,7 +148,7 @@ public class ContactService {
         return toPageResponse(contacts);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<ContactResponse> getContactsAfterId(Long userId, Long afterId, int size) {
         validatePagination(0, size);
         List<Contact> contacts = contactRepository.findByUserIdAndIdGreaterThanOrderByIdAsc(

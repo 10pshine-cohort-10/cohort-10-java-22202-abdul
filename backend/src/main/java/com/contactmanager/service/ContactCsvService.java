@@ -25,6 +25,7 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -102,7 +103,9 @@ public class ContactCsvService {
 
         List<List<String>> rows;
         try {
-            rows = CsvUtils.parse(content);
+            rows = CsvUtils.parse(content, MAX_ROWS + 1);
+        } catch (CsvUtils.RecordLimitExceededException exception) {
+            throw new InvalidRequestException("CSV file must contain at most " + MAX_ROWS + " contacts");
         } catch (IllegalArgumentException exception) {
             throw new InvalidRequestException(exception.getMessage());
         }
@@ -110,9 +113,6 @@ public class ContactCsvService {
             throw new InvalidRequestException("CSV file is empty");
         }
         validateHeader(rows.get(0));
-        if (rows.size() - 1 > MAX_ROWS) {
-            throw new InvalidRequestException("CSV file must contain at most " + MAX_ROWS + " contacts");
-        }
 
         int imported = 0;
         int failed = 0;
@@ -126,7 +126,15 @@ public class ContactCsvService {
                 ContactRequest request = toRequest(row);
                 Set<ConstraintViolation<ContactRequest>> violations = validator.validate(request);
                 if (!violations.isEmpty()) {
-                    throw new IllegalArgumentException(violations.iterator().next().getMessage());
+                    String message = violations.stream()
+                            .sorted(Comparator
+                                    .comparing((ConstraintViolation<ContactRequest> violation) ->
+                                            violation.getPropertyPath().toString())
+                                    .thenComparing(ConstraintViolation::getMessage))
+                            .findFirst()
+                            .map(ConstraintViolation::getMessage)
+                            .orElse("Validation failed");
+                    throw new IllegalArgumentException(message);
                 }
                 contactService.create(request, userId);
                 imported++;
