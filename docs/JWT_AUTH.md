@@ -49,6 +49,11 @@ without revealing whether the account exists.
 - Each token carries a `ver` claim matching the user's stored `token_version`.
 - `PUT /api/users/change-password` increments `token_version`, so tokens issued
   before the change are rejected with `401` by `JwtAuthenticationFilter`.
+- Revocation is fail-closed: every protected request loads the user to compare
+  `token_version`. If the database or transaction fails during that lookup the
+  request is rejected with `500` and its handler is not invoked, even if the
+  handler might otherwise have succeeded. Public endpoints (`/api/auth/*`,
+  `/api/health`) skip this lookup.
 - Revocation is enforced only by backend instances that check the stored token
   version. During a rolling deployment or rollback where an older instance
   still serves traffic:

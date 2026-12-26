@@ -162,6 +162,20 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
+    void skipsAuthenticationLookupForPercentEncodedPublicEndpoint() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/%68ealth");
+        request.addHeader("Authorization", "Bearer " + jwtService.generateToken("42", 0));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(chain.getRequest()).isNotNull();
+        verifyNoInteractions(userRepository);
+    }
+
+    @Test
     void leavesContextEmptyWhenHeaderMissing() throws Exception {
         filter.doFilter(new MockHttpServletRequest(), new MockHttpServletResponse(), new MockFilterChain());
 
