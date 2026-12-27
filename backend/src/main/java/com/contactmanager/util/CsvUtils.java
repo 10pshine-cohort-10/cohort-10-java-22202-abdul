@@ -64,9 +64,14 @@ public final class CsvUtils {
                     throw new IllegalArgumentException(
                             "Malformed CSV: unexpected character after closing quote");
                 }
-            } else if (current == '"' && field.length() == 0) {
-                inQuotes = true;
-                index++;
+            } else if (current == '"') {
+                if (field.length() == 0) {
+                    inQuotes = true;
+                    index++;
+                } else {
+                    throw new IllegalArgumentException(
+                            "Malformed CSV: unexpected quote in unquoted field");
+                }
             } else if (current == ',') {
                 row.add(field.toString());
                 field.setLength(0);

@@ -319,6 +319,19 @@ class ContactCsvServiceTest {
     }
 
     @Test
+    void rejectsQuoteInsideUnquotedFieldBeforeSavingAnyRows() {
+        String content = "firstName,lastName,title,emails,phones\r\n"
+                + "Jane,Doe,,,\r\n"
+                + "Ja\"ne,Smith,,,\r\n";
+
+        assertThatThrownBy(() -> csvService.importContacts(csvFile(content), 5L))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("unquoted field");
+
+        verifyNoInteractions(contactService);
+    }
+
+    @Test
     void rejectsInvalidHeader() {
         assertThatThrownBy(() -> csvService.importContacts(
                 csvFile("name,lastName\r\nJane,Doe\r\n"), 5L))

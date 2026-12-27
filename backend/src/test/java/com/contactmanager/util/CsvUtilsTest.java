@@ -121,6 +121,13 @@ class CsvUtilsTest {
     }
 
     @Test
+    void rejectsQuoteInsideUnquotedField() {
+        assertThatThrownBy(() -> CsvUtils.parse("Ja\"ne,Doe,,,\r\n"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("unquoted field");
+    }
+
+    @Test
     void rejectsUnexpectedCharactersAfterClosingQuote() {
         assertThatThrownBy(() -> CsvUtils.parse("\"Jane\"x,Doe,,,\r\n"))
                 .isInstanceOf(IllegalArgumentException.class)
