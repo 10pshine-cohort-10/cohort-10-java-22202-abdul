@@ -35,8 +35,10 @@ management:
 app:
   cors:
     allowed-origins: http://localhost:5173
+  csv:
+    max-concurrent-exports: 4
 
 logging:
   level:
     root: INFO
-    com.contactmanager: DEBUG
+    com.contactmanager: INFO
