@@ -2,6 +2,8 @@ const STORAGE_KEY = 'cms.accessToken';
 
 // In-memory fallback used only when sessionStorage is unavailable (e.g. SSR/tests).
 let memoryToken = null;
+// True while a failed write/remove leaves sessionStorage different from memoryToken.
+let storageOutOfSync = false;
 
 function getSessionStorage() {
   try {
@@ -16,7 +18,7 @@ function getSessionStorage() {
 
 export function getStoredToken() {
   const storage = getSessionStorage();
-  if (storage) {
+  if (storage && !storageOutOfSync) {
     try {
       return storage.getItem(STORAGE_KEY);
     } catch {
@@ -32,8 +34,9 @@ export function setStoredToken(token) {
   if (storage) {
     try {
       storage.setItem(STORAGE_KEY, token);
+      storageOutOfSync = false;
     } catch {
-      // sessionStorage may be unavailable; memory fallback still holds the token.
+      storageOutOfSync = true;
     }
   }
 }
@@ -44,8 +47,9 @@ export function clearStoredToken() {
   if (storage) {
     try {
       storage.removeItem(STORAGE_KEY);
+      storageOutOfSync = false;
     } catch {
-      // Nothing else to clear when sessionStorage is unavailable.
+      storageOutOfSync = true;
     }
   }
 }

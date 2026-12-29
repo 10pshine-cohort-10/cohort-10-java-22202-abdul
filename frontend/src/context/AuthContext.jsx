@@ -6,6 +6,38 @@ import { clearStoredToken, getStoredToken, setStoredToken } from '../utils/token
 
 const AuthContext = createContext(undefined);
 
+const MAX_TIMER_DELAY_MS = 2147483647;
+
+/**
+ * Schedules expiry checks for a token. When the browser timer cap is reached,
+ * the remaining lifetime is recalculated and another timer is scheduled until
+ * the token actually expires. Returns a cleanup function.
+ */
+export function scheduleTokenExpiry(token, onExpired) {
+  let timerId;
+
+  const schedule = () => {
+    const expiresAt = getTokenExpiresAt(token);
+    if (expiresAt === null) {
+      return;
+    }
+    const remaining = expiresAt - Date.now();
+    if (remaining <= 0) {
+      onExpired();
+      return;
+    }
+    timerId = setTimeout(schedule, Math.min(remaining, MAX_TIMER_DELAY_MS));
+  };
+
+  schedule();
+
+  return () => {
+    if (timerId !== undefined) {
+      clearTimeout(timerId);
+    }
+  };
+}
+
 export function AuthProvider({ children }) {
   const navigate = useNavigate();
   const [token, setToken] = useState(null);
@@ -58,24 +90,10 @@ export function AuthProvider({ children }) {
     if (!token) {
       return undefined;
     }
-    const expiresAt = getTokenExpiresAt(token);
-    if (expiresAt === null) {
-      return undefined;
-    }
-
-    const delay = expiresAt - Date.now();
-    if (delay <= 0) {
+    return scheduleTokenExpiry(token, () => {
       clearSession();
       navigate('/login', { replace: true });
-      return undefined;
-    }
-
-    const timerId = setTimeout(() => {
-      clearSession();
-      navigate('/login', { replace: true });
-    }, Math.min(delay, 2147483647));
-
-    return () => clearTimeout(timerId);
+    });
   }, [token, clearSession, navigate]);
 
   const value = useMemo(

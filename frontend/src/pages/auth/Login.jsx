@@ -100,9 +100,12 @@ export default function Login() {
 
     try {
       const loginResponse = await loginUser(values);
-      login(loginResponse);
-      setValues((previous) => ({ ...previous, password: '' }));
-      setSuccessMessage('You are now signed in.');
+      if (login(loginResponse)) {
+        setValues((previous) => ({ ...previous, password: '' }));
+        setSuccessMessage('You are now signed in.');
+      } else {
+        setSubmitError('The server returned an invalid session token. Please try again.');
+      }
     } catch (error) {
       setSubmitError(getLoginErrorMessage(error));
     } finally {

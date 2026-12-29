@@ -3,12 +3,71 @@ import { createPortal } from 'react-dom';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
-  'button:not([disabled])',
-  'textarea:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
+  'button',
+  'textarea',
+  'input',
+  'select',
+  '[tabindex]',
 ].join(', ');
+
+function isFocusableElement(element) {
+  if (!element) {
+    return false;
+  }
+  if (element.disabled || element.matches?.(':disabled')) {
+    return false;
+  }
+  if (element.type === 'hidden') {
+    return false;
+  }
+  if (element.hidden || element.hasAttribute?.('hidden') || element.closest?.('[hidden]')) {
+    return false;
+  }
+  if (typeof element.tabIndex !== 'number' || element.tabIndex < 0) {
+    return false;
+  }
+  if (typeof element.getClientRects === 'function' && element.getClientRects().length === 0) {
+    return false;
+  }
+  const view =
+    element.ownerDocument?.defaultView ?? (typeof window !== 'undefined' ? window : null);
+  const style = view?.getComputedStyle?.(element);
+  if (
+    style &&
+    (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse')
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function getFocusableElements(container) {
+  if (!container) {
+    return [];
+  }
+  return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(isFocusableElement);
+}
+
+export function getFocusTrapTarget({ focusableElements, activeElement, dialogElement, shiftKey }) {
+  if (focusableElements.length === 0) {
+    return dialogElement ?? null;
+  }
+
+  const first = focusableElements[0];
+  const last = focusableElements[focusableElements.length - 1];
+
+  if (shiftKey) {
+    if (activeElement === first || activeElement === dialogElement) {
+      return last;
+    }
+    return null;
+  }
+
+  if (activeElement === last) {
+    return first;
+  }
+  return null;
+}
 
 export default function Modal({
   isOpen = false,
@@ -50,21 +109,16 @@ export default function Modal({
         return;
       }
 
-      const focusable = dialogRef.current?.querySelectorAll(FOCUSABLE_SELECTOR);
-      if (!focusable || focusable.length === 0) {
+      const focusable = getFocusableElements(dialogRef.current);
+      const target = getFocusTrapTarget({
+        focusableElements: focusable,
+        activeElement: document.activeElement,
+        dialogElement: dialogRef.current,
+        shiftKey: event.shiftKey,
+      });
+      if (target) {
         event.preventDefault();
-        dialogRef.current?.focus();
-        return;
-      }
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
+        target.focus?.();
       }
     };
 

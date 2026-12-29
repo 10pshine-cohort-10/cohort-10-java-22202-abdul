@@ -1,0 +1,264 @@
+warning: in the working copy of 'frontend/src/components/common/Modal.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/context/AuthContext.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/pages/auth/Login.jsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/styles/design-system.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/utils/tokenStorage.js', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/frontend/src/components/common/Modal.jsx b/frontend/src/components/common/Modal.jsx[m
+[1mindex 4320ecb..8192cb7 100644[m
+[1m--- a/frontend/src/components/common/Modal.jsx[m
+[1m+++ b/frontend/src/components/common/Modal.jsx[m
+[36m@@ -3,13 +3,72 @@[m [mimport { createPortal } from 'react-dom';[m
+ [m
+ const FOCUSABLE_SELECTOR = [[m
+   'a[href]',[m
+[31m-  'button:not([disabled])',[m
+[31m-  'textarea:not([disabled])',[m
+[31m-  'input:not([disabled])',[m
+[31m-  'select:not([disabled])',[m
+[31m-  '[tabindex]:not([tabindex="-1"])',[m
+[32m+[m[32m  'button',[m
+[32m+[m[32m  'textarea',[m
+[32m+[m[32m  'input',[m
+[32m+[m[32m  'select',[m
+[32m+[m[32m  '[tabindex]',[m
+ ].join(', ');[m
+ [m
+[32m+[m[32mfunction isFocusableElement(element) {[m
+[32m+[m[32m  if (!element) {[m
+[32m+[m[32m    return false;[m
+[32m+[m[32m  }[m
+[32m+[m[32m  if (element.disabled || element.matches?.(':disabled')) {[m
+[32m+[m[32m    return false;[m
+[32m+[m[32m  }[m
+[32m+[m[32m  if (element.type === 'hidden') {[m
+[32m+[m[32m    return false;[m
+[32m+[m[32m  }[m
+[32m+[m[32m  if (element.hidden || element.hasAttribute?.('hidden') || element.closest?.('[hidden]')) {[m
+[32m+[m[32m    return false;[m
+[32m+[m[32m  }[m
+[32m+[m[32m  if (typeof element.tabIndex !== 'number' || element.tabIndex < 0) {[m
+[32m+[m[32m    return false;[m
+[32m+[m[32m  }[m
+[32m+[m[32m  if (typeof element.getClientRects === 'function' && element.getClientRects().length === 0) {[m
+[32m+[m[32m    return false;[m
+[32m+[m[32m  }[m
+[32m+[m[32m  const view =[m
+[32m+[m[32m    element.ownerDocument?.defaultView ?? (typeof window !== 'undefined' ? window : null);[m
+[32m+[m[32m  const style = view?.getComputedStyle?.(element);[m
+[32m+[m[32m  if ([m
+[32m+[m[32m    style &&[m
+[32m+[m[32m    (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse')[m
+[32m+[m[32m  ) {[m
+[32m+[m[32m    return false;[m
+[32m+[m[32m  }[m
+[32m+[m[32m  return true;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32mexport function getFocusableElements(container) {[m
+[32m+[m[32m  if (!container) {[m
+[32m+[m[32m    return [];[m
+[32m+[m[32m  }[m
+[32m+[m[32m  return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(isFocusableElement);[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32mexport function getFocusTrapTarget({ focusableElements, activeElement, dialogElement, shiftKey }) {[m
+[32m+[m[32m  if (focusableElements.length === 0) {[m
+[32m+[m[32m    return dialogElement ?? null;[m
+[32m+[m[32m  }[m
+[32m+[m
+[32m+[m[32m  const first = focusableElements[0];[m
+[32m+[m[32m  const last = focusableElements[focusableElements.length - 1];[m
+[32m+[m
+[32m+[m[32m  if (shiftKey) {[m
+[32m+[m[32m    if (activeElement === first || activeElement === dialogElement) {[m
+[32m+[m[32m      return last;[m
+[32m+[m[32m    }[m
+[32m+[m[32m    return null;[m
+[32m+[m[32m  }[m
+[32m+[m
+[32m+[m[32m  if (activeElement === last) {[m
+[32m+[m[32m    return first;[m
+[32m+[m[32m  }[m
+[32m+[m[32m  return null;[m
+[32m+[m[32m}[m
+[32m+[m
+ export default function Modal({[m
+   isOpen = false,[m
+   onClose,[m
+[36m@@ -50,21 +109,16 @@[m [mexport default function Modal({[m
+         return;[m
+       }[m
+ [m
+[31m-      const focusable = dialogRef.current?.querySelectorAll(FOCUSABLE_SELECTOR);[m
+[31m-      if (!focusable || focusable.length === 0) {[m
+[31m-        event.preventDefault();[m
+[31m-        dialogRef.current?.focus();[m
+[31m-        return;[m
+[31m-      }[m
+[31m-[m
+[31m-      const first = focusable[0];[m
+[31m-      const last = focusable[focusable.length - 1];[m
+[31m-      if (event.shiftKey && document.activeElement === first) {[m
+[31m-        event.preventDefault();[m
+[31m-        last.focus();[m
+[31m-      } else if (!event.shiftKey && document.activeElement === last) {[m
+[32m+[m[32m      const focusable = getFocusableElements(dialogRef.current);[m
+[32m+[m[32m      const target = getFocusTrapTarget({[m
+[32m+[m[32m        focusableElements: focusable,[m
+[32m+[m[32m        activeElement: document.activeElement,[m
+[32m+[m[32m        dialogElement: dialogRef.current,[m
+[32m+[m[32m        shiftKey: event.shiftKey,[m
+[32m+[m[32m      });[m
+[32m+[m[32m      if (target) {[m
+         event.preventDefault();[m
+[31m-        first.focus();[m
+[32m+[m[32m        target.focus?.();[m
+       }[m
+     };[m
+ [m
+[1mdiff --git a/frontend/src/context/AuthContext.jsx b/frontend/src/context/AuthContext.jsx[m
+[1mindex f9258a7..39ba6d7 100644[m
+[1m--- a/frontend/src/context/AuthContext.jsx[m
+[1m+++ b/frontend/src/context/AuthContext.jsx[m
+[36m@@ -6,6 +6,38 @@[m [mimport { clearStoredToken, getStoredToken, setStoredToken } from '../utils/token[m
+ [m
+ const AuthContext = createContext(undefined);[m
+ [m
+[32m+[m[32mconst MAX_TIMER_DELAY_MS = 2147483647;[m
+[32m+[m
+[32m+[m[32m/**[m
+[32m+[m[32m * Schedules expiry checks for a token. When the browser timer cap is reached,[m
+[32m+[m[32m * the remaining lifetime is recalculated and another timer is scheduled until[m
+[32m+[m[32m * the token actually expires. Returns a cleanup function.[m
+[32m+[m[32m */[m
+[32m+[m[32mexport function scheduleTokenExpiry(token, onExpired) {[m
+[32m+[m[32m  let timerId;[m
+[32m+[m
+[32m+[m[32m  const schedule = () => {[m
+[32m+[m[32m    const expiresAt = getTokenExpiresAt(token);[m
+[32m+[m[32m    if (expiresAt === null) {[m
+[32m+[m[32m      return;[m
+[32m+[m[32m    }[m
+[32m+[m[32m    const remaining = expiresAt - Date.now();[m
+[32m+[m[32m    if (remaining <= 0) {[m
+[32m+[m[32m      onExpired();[m
+[32m+[m[32m      return;[m
+[32m+[m[32m    }[m
+[32m+[m[32m    timerId = setTimeout(schedule, Math.min(remaining, MAX_TIMER_DELAY_MS));[m
+[32m+[m[32m  };[m
+[32m+[m
+[32m+[m[32m  schedule();[m
+[32m+[m
+[32m+[m[32m  return () => {[m
+[32m+[m[32m    if (timerId !== undefined) {[m
+[32m+[m[32m      clearTimeout(timerId);[m
+[32m+[m[32m    }[m
+[32m+[m[32m  };[m
+[32m+[m[32m}[m
+[32m+[m
+ export function AuthProvider({ children }) {[m
+   const navigate = useNavigate();[m
+   const [token, setToken] = useState(null);[m
+[36m@@ -58,24 +90,10 @@[m [mexport function AuthProvider({ children }) {[m
+     if (!token) {[m
+       return undefined;[m
+     }[m
+[31m-    const expiresAt = getTokenExpiresAt(token);[m
+[31m-    if (expiresAt === null) {[m
+[31m-      return undefined;[m
+[31m-    }[m
+[31m-[m
+[31m-    const delay = expiresAt - Date.now();[m
+[31m-    if (delay <= 0) {[m
+[32m+[m[32m    return scheduleTokenExpiry(token, () => {[m
+       clearSession();[m
+       navigate('/login', { replace: true });[m
+[31m-      return undefined;[m
+[31m-    }[m
+[31m-[m
+[31m-    const timerId = setTimeout(() => {[m
+[31m-      clearSession();[m
+[31m-      navigate('/login', { replace: true });[m
+[31m-    }, Math.min(delay, 2147483647));[m
+[31m-[m
+[31m-    return () => clearTimeout(timerId);[m
+[32m+[m[32m    });[m
+   }, [token, clearSession, navigate]);[m
+ [m
+   const value = useMemo([m
+[1mdiff --git a/frontend/src/pages/auth/Login.jsx b/frontend/src/pages/auth/Login.jsx[m
+[1mindex 5ff8ccd..d38888c 100644[m
+[1m--- a/frontend/src/pages/auth/Login.jsx[m
+[1m+++ b/frontend/src/pages/auth/Login.jsx[m
+[36m@@ -100,9 +100,12 @@[m [mexport default function Login() {[m
+ [m
+     try {[m
+       const loginResponse = await loginUser(values);[m
+[31m-      login(loginResponse);[m
+[31m-      setValues((previous) => ({ ...previous, password: '' }));[m
+[31m-      setSuccessMessage('You are now signed in.');[m
+[32m+[m[32m      if (login(loginResponse)) {[m
+[32m+[m[32m        setValues((previous) => ({ ...previous, password: '' }));[m
+[32m+[m[32m        setSuccessMessage('You are now signed in.');[m
+[32m+[m[32m      } else {[m
+[32m+[m[32m        setSubmitError('The server returned an invalid session token. Please try again.');[m
+[32m+[m[32m      }[m
+     } catch (error) {[m
+       setSubmitError(getLoginErrorMessage(error));[m
+     } finally {[m
+[1mdiff --git a/frontend/src/styles/design-system.css b/frontend/src/styles/design-system.css[m
+[1mindex a222caa..2eed110 100644[m
+[1m--- a/frontend/src/styles/design-system.css[m
+[1m+++ b/frontend/src/styles/design-system.css[m
+[36m@@ -177,6 +177,7 @@[m
+ [m
+ .cms-btn--outline:hover:not(:disabled) {[m
+   background-color: var(--cms-color-hover-overlay);[m
+[32m+[m[32m  color: var(--cms-color-primary-hover);[m
+ }[m
+ [m
+ .cms-btn--success {[m
+[1mdiff --git a/frontend/src/utils/tokenStorage.js b/frontend/src/utils/tokenStorage.js[m
+[1mindex e3f3738..3d16c46 100644[m
+[1m--- a/frontend/src/utils/tokenStorage.js[m
+[1m+++ b/frontend/src/utils/tokenStorage.js[m
+[36m@@ -2,6 +2,8 @@[m [mconst STORAGE_KEY = 'cms.accessToken';[m
+ [m
+ // In-memory fallback used only when sessionStorage is unavailable (e.g. SSR/tests).[m
+ let memoryToken = null;[m
+[32m+[m[32m// True while a failed write/remove leaves sessionStorage different from memoryToken.[m
+[32m+[m[32mlet storageOutOfSync = false;[m
+ [m
+ function getSessionStorage() {[m
+   try {[m
+[36m@@ -16,7 +18,7 @@[m [mfunction getSessionStorage() {[m
+ [m
+ export function getStoredToken() {[m
+   const storage = getSessionStorage();[m
+[31m-  if (storage) {[m
+[32m+[m[32m  if (storage && !storageOutOfSync) {[m
+     try {[m
+       return storage.getItem(STORAGE_KEY);[m
+     } catch {[m
+[36m@@ -32,8 +34,9 @@[m [mexport function setStoredToken(token) {[m
+   if (storage) {[m
+     try {[m
+       storage.setItem(STORAGE_KEY, token);[m
+[32m+[m[32m      storageOutOfSync = false;[m
+     } catch {[m
+[31m-      // sessionStorage may be unavailable; memory fallback still holds the token.[m
+[32m+[m[32m      storageOutOfSync = true;[m
+     }[m
+   }[m
+ }[m
+[36m@@ -44,8 +47,9 @@[m [mexport function clearStoredToken() {[m
+   if (storage) {[m
+     try {[m
+       storage.removeItem(STORAGE_KEY);[m
+[32m+[m[32m      storageOutOfSync = false;[m
+     } catch {[m
+[31m-      // Nothing else to clear when sessionStorage is unavailable.[m
+[32m+[m[32m      storageOutOfSync = true;[m
+     }[m
+   }[m
+ }[m

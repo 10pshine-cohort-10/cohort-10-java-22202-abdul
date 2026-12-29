@@ -177,6 +177,7 @@
 
 .cms-btn--outline:hover:not(:disabled) {
   background-color: var(--cms-color-hover-overlay);
+  color: var(--cms-color-primary-hover);
 }
 
 .cms-btn--success {
