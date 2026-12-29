@@ -31,25 +31,61 @@ export function getStoredToken() {
 export function setStoredToken(token) {
   memoryToken = token;
   const storage = getSessionStorage();
-  if (storage) {
-    try {
-      storage.setItem(STORAGE_KEY, token);
-      storageOutOfSync = false;
-    } catch {
-      storageOutOfSync = true;
-    }
+  if (!storage) {
+    storageOutOfSync = false;
+    return { ok: true, persisted: false };
+  }
+  try {
+    storage.setItem(STORAGE_KEY, token);
+    storageOutOfSync = false;
+    return { ok: true, persisted: true };
+  } catch {
+    storageOutOfSync = true;
+    return { ok: false, persisted: false };
   }
 }
 
+/**
+ * Removes the persisted token and reports whether the credential really is gone.
+ * If removeItem fails, it attempts to neutralize the stored credential by
+ * overwriting it with an empty value. Returns { ok: false, persisted: true }
+ * when the persisted token may still be restored after a reload.
+ */
 export function clearStoredToken() {
-  memoryToken = null;
   const storage = getSessionStorage();
-  if (storage) {
-    try {
-      storage.removeItem(STORAGE_KEY);
-      storageOutOfSync = false;
-    } catch {
-      storageOutOfSync = true;
-    }
+  if (!storage) {
+    memoryToken = null;
+    storageOutOfSync = false;
+    return { ok: true, persisted: false, storageAvailable: false };
   }
+
+  let removed = false;
+  try {
+    storage.removeItem(STORAGE_KEY);
+    removed = storage.getItem(STORAGE_KEY) === null;
+  } catch {
+    removed = false;
+  }
+
+  if (removed) {
+    memoryToken = null;
+    storageOutOfSync = false;
+    return { ok: true, persisted: false, storageAvailable: true };
+  }
+
+  let neutralized = false;
+  try {
+    storage.setItem(STORAGE_KEY, '');
+    neutralized = !storage.getItem(STORAGE_KEY);
+  } catch {
+    neutralized = false;
+  }
+
+  if (neutralized) {
+    memoryToken = null;
+    storageOutOfSync = false;
+    return { ok: true, persisted: false, storageAvailable: true, neutralized: true };
+  }
+
+  return { ok: false, persisted: true, storageAvailable: true };
 }

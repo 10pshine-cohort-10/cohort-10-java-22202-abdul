@@ -1,13 +1,18 @@
 import api from './api';
+import {
+  assertAllowedApiRequest,
+  isTokenEligiblePath,
+  validateApiBaseUrl,
+} from '../utils/apiDestination';
 import { clearStoredToken, getStoredToken } from '../utils/tokenStorage';
 
 let isInstalled = false;
 let unauthorizedHandler = null;
 
 /**
- * Adds authentication handling to the existing shared Axios instance without
- * modifying api.js:
- * - attaches "Authorization: Bearer <token>" when a session token exists
+ * Adds authentication handling to the existing shared Axios instance:
+ * - blocks requests to unapproved destinations/paths before any network call
+ * - attaches "Authorization: Bearer <token>" only to eligible API paths
  * - clears the session and notifies listeners on 401 from protected endpoints
  */
 export function installAuthInterceptor() {
@@ -17,6 +22,34 @@ export function installAuthInterceptor() {
   isInstalled = true;
 
   api.interceptors.request.use((config) => {
+    let approvedBaseURL;
+    try {
+      approvedBaseURL = validateApiBaseUrl(api.defaults.baseURL ?? '/api');
+    } catch {
+      return Promise.reject(new Error('Blocked API request: unapproved API destination.'));
+    }
+
+    let requestBaseURL;
+    try {
+      requestBaseURL = validateApiBaseUrl(config.baseURL ?? approvedBaseURL);
+    } catch {
+      return Promise.reject(new Error('Blocked API request: unapproved API destination.'));
+    }
+    if (requestBaseURL !== approvedBaseURL) {
+      return Promise.reject(new Error('Blocked API request: unapproved API destination.'));
+    }
+
+    let destination;
+    try {
+      destination = assertAllowedApiRequest(config.url ?? '', approvedBaseURL);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+
+    if (!isTokenEligiblePath(destination.pathname)) {
+      return config;
+    }
+
     const token = getStoredToken();
     if (!token) {
       return config;

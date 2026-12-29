@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { installAuthInterceptor, setUnauthorizedHandler } from '../services/authInterceptor';
 import { getTokenExpiresAt, isTokenExpired } from '../utils/jwt';
@@ -7,6 +7,9 @@ import { clearStoredToken, getStoredToken, setStoredToken } from '../utils/token
 const AuthContext = createContext(undefined);
 
 const MAX_TIMER_DELAY_MS = 2147483647;
+
+export const LOGOUT_FAILURE_MESSAGE =
+  'Could not clear your saved session. You are still signed in; please try again.';
 
 /**
  * Schedules expiry checks for a token. When the browser timer cap is reached,
@@ -38,15 +41,84 @@ export function scheduleTokenExpiry(token, onExpired) {
   };
 }
 
+/**
+ * Tracks pending login attempts. Starting a new attempt, cancelling an
+ * attempt, or logging out invalidates earlier pending attempts so their late
+ * responses cannot establish or restore a session.
+ */
+export function createLoginAttemptTracker() {
+  let currentAttemptId = 0;
+
+  return {
+    startAttempt() {
+      currentAttemptId += 1;
+      return currentAttemptId;
+    },
+    invalidatePendingAttempts() {
+      currentAttemptId += 1;
+    },
+    cancelAttempt(attemptId) {
+      if (attemptId === currentAttemptId) {
+        currentAttemptId += 1;
+      }
+    },
+    isCurrentAttempt(attemptId) {
+      return attemptId === currentAttemptId;
+    },
+  };
+}
+
+/**
+ * Decides whether a login API response may establish a session.
+ * Stale attempt responses are rejected before token validation.
+ */
+export function evaluateLoginAttempt(authResponse, attemptId, tracker) {
+  if (!tracker.isCurrentAttempt(attemptId)) {
+    return { accepted: false, stale: true, accessToken: null };
+  }
+  const accessToken = authResponse?.accessToken;
+  if (typeof accessToken !== 'string' || !accessToken || isTokenExpired(accessToken)) {
+    return { accepted: false, stale: false, accessToken: null };
+  }
+  return { accepted: true, stale: false, accessToken };
+}
+
+/**
+ * Invalidates pending login attempts and clears the persisted token.
+ * Returns { ok: false, error } instead of reporting success when the
+ * persisted credential may still be restored after a reload.
+ */
+export function attemptLogout(tracker) {
+  tracker.invalidatePendingAttempts();
+  const result = clearStoredToken();
+  if (!result.ok) {
+    return { ok: false, error: LOGOUT_FAILURE_MESSAGE };
+  }
+  return { ok: true };
+}
+
 export function AuthProvider({ children }) {
   const navigate = useNavigate();
   const [token, setToken] = useState(null);
   const [isRestoring, setIsRestoring] = useState(true);
+  const [logoutError, setLogoutError] = useState('');
+  const trackerRef = useRef(null);
+  if (trackerRef.current === null) {
+    trackerRef.current = createLoginAttemptTracker();
+  }
+  const tracker = trackerRef.current;
 
   const clearSession = useCallback(() => {
-    clearStoredToken();
+    tracker.invalidatePendingAttempts();
+    const result = clearStoredToken();
+    if (!result.ok) {
+      setLogoutError(LOGOUT_FAILURE_MESSAGE);
+      return false;
+    }
+    setLogoutError('');
     setToken(null);
-  }, []);
+    return true;
+  }, [tracker]);
 
   // Restore a previously stored session only when the token is well-formed and not expired.
   useEffect(() => {
@@ -60,30 +132,52 @@ export function AuthProvider({ children }) {
     setIsRestoring(false);
   }, []);
 
+  const startLoginAttempt = useCallback(() => tracker.startAttempt(), [tracker]);
+
+  const cancelLoginAttempt = useCallback(
+    (attemptId) => tracker.cancelAttempt(attemptId),
+    [tracker],
+  );
+
   const logout = useCallback(() => {
-    clearSession();
+    const result = attemptLogout(tracker);
+    if (!result.ok) {
+      setLogoutError(result.error);
+      return false;
+    }
+    setLogoutError('');
+    setToken(null);
     navigate('/login', { replace: true });
-  }, [clearSession, navigate]);
+    return true;
+  }, [tracker, navigate]);
 
   // Expired/invalid tokens rejected by the backend end the local session.
   useEffect(() => {
     return setUnauthorizedHandler(() => {
-      clearSession();
-      navigate('/login', { replace: true });
+      if (clearSession()) {
+        navigate('/login', { replace: true });
+      }
     });
   }, [clearSession, navigate]);
 
-  const login = useCallback((authResponse) => {
-    const accessToken = authResponse?.accessToken;
-    if (typeof accessToken !== 'string' || !accessToken || isTokenExpired(accessToken)) {
-      clearStoredToken();
-      setToken(null);
-      return false;
-    }
-    setStoredToken(accessToken);
-    setToken(accessToken);
-    return true;
-  }, []);
+  const login = useCallback(
+    (authResponse, attemptId) => {
+      const result = evaluateLoginAttempt(authResponse, attemptId, tracker);
+      if (result.stale) {
+        return false;
+      }
+      if (!result.accepted) {
+        clearStoredToken();
+        setToken(null);
+        return false;
+      }
+      setLogoutError('');
+      setStoredToken(result.accessToken);
+      setToken(result.accessToken);
+      return true;
+    },
+    [tracker],
+  );
 
   // Proactively end the session when the active token's exp passes.
   useEffect(() => {
@@ -91,7 +185,11 @@ export function AuthProvider({ children }) {
       return undefined;
     }
     return scheduleTokenExpiry(token, () => {
-      clearSession();
+      if (!clearSession()) {
+        // The token is already expired, so it cannot restore authentication
+        // even if storage removal failed; still leave authenticated state.
+        setToken(null);
+      }
       navigate('/login', { replace: true });
     });
   }, [token, clearSession, navigate]);
@@ -103,8 +201,19 @@ export function AuthProvider({ children }) {
       isRestoring,
       login,
       logout,
+      logoutError,
+      startLoginAttempt,
+      cancelLoginAttempt,
     }),
-    [token, isRestoring, login, logout],
+    [
+      token,
+      isRestoring,
+      login,
+      logout,
+      logoutError,
+      startLoginAttempt,
+      cancelLoginAttempt,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -23,6 +23,26 @@ VITE_API_BASE_URL=http://localhost:8080/api
 If `VITE_API_BASE_URL` is unset, `src/services/api.js` falls back to `/api`,
 which the Vite dev server proxies to `http://localhost:8080`.
 
+### API destination security
+
+The configured API base URL is validated at startup: it must be `/api` or an
+absolute `http(s)` URL whose path is `/api` (no credentials, query string,
+hash, or protocol-relative URLs). Requests are limited to relative paths under
+the approved API roots (`/api/auth`, `/api/users`, `/api/contacts`,
+`/api/health`); anything else is rejected before data is sent. The bearer token
+is attached only to the protected `/api/users` and `/api/contacts` paths, never
+to public auth/health requests or unrelated origins/paths.
+
+### Production requirements
+
+- **HTTPS:** serve the Spring Boot API over HTTPS and set `VITE_API_BASE_URL` to
+  that HTTPS URL. Do not run production over plain HTTP.
+- **CORS:** when the frontend and API are on different origins, configure Spring
+  Boot CORS (`app.cors.allowed-origins` in `backend/src/main/resources/application.yml`)
+  to allow only the frontend origin.
+- The backend has no logout endpoint; sign-out is client-side only. The JWT
+  remains valid until it expires (or the account password changes).
+
 ## Scripts
 
 ```powershell

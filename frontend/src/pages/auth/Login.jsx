@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Alert from '../../components/common/Alert';
 import Button from '../../components/common/Button';
@@ -58,7 +58,20 @@ export default function Login() {
   const [successMessage, setSuccessMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
-  const { login } = useAuth();
+  const isMountedRef = useRef(false);
+  const pendingAttemptRef = useRef(null);
+  const { login, startLoginAttempt, cancelLoginAttempt } = useAuth();
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (pendingAttemptRef.current !== null) {
+        cancelLoginAttempt(pendingAttemptRef.current);
+        pendingAttemptRef.current = null;
+      }
+    };
+  }, [cancelLoginAttempt]);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -97,20 +110,33 @@ export default function Login() {
 
     submittingRef.current = true;
     setIsSubmitting(true);
+    const attemptId = startLoginAttempt();
+    pendingAttemptRef.current = attemptId;
 
     try {
       const loginResponse = await loginUser(values);
-      if (login(loginResponse)) {
+      if (!isMountedRef.current) {
+        return;
+      }
+      if (login(loginResponse, attemptId)) {
         setValues((previous) => ({ ...previous, password: '' }));
         setSuccessMessage('You are now signed in.');
       } else {
         setSubmitError('The server returned an invalid session token. Please try again.');
       }
     } catch (error) {
+      if (!isMountedRef.current) {
+        return;
+      }
       setSubmitError(getLoginErrorMessage(error));
     } finally {
       submittingRef.current = false;
-      setIsSubmitting(false);
+      if (pendingAttemptRef.current === attemptId) {
+        pendingAttemptRef.current = null;
+      }
+      if (isMountedRef.current) {
+        setIsSubmitting(false);
+      }
     }
   };
 
