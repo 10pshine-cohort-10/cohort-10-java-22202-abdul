@@ -29,6 +29,9 @@ export function validateApiBaseUrl(rawBaseUrl) {
   }
 
   if (value.startsWith('/')) {
+    if (value.includes('\\') || /[\u0000-\u001f\u007f]/.test(value)) {
+      throw new Error('VITE_API_BASE_URL is not a valid API path.');
+    }
     let parsed;
     try {
       parsed = new URL(value, PLACEHOLDER_ORIGIN);

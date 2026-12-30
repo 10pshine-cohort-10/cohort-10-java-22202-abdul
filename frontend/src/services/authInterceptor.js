@@ -9,6 +9,26 @@ import { clearStoredToken, getStoredToken } from '../utils/tokenStorage';
 let isInstalled = false;
 let unauthorizedHandler = null;
 
+function getBearerTokenFromHeaders(headers) {
+  if (!headers) {
+    return null;
+  }
+  let authorization;
+  if (typeof headers.get === 'function') {
+    authorization = headers.get('Authorization');
+  } else {
+    authorization =
+      headers.Authorization ??
+      headers.authorization ??
+      headers.AUTHORIZATION;
+  }
+  if (typeof authorization !== 'string') {
+    return null;
+  }
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
+  return match ? match[1] : null;
+}
+
 /**
  * Adds authentication handling to the existing shared Axios instance:
  * - blocks requests to unapproved destinations/paths before any network call
@@ -71,8 +91,12 @@ export function installAuthInterceptor() {
       const isAuthEndpoint = requestUrl.includes('/auth/');
 
       if (status === 401 && !isAuthEndpoint) {
-        clearStoredToken();
-        unauthorizedHandler?.();
+        const failedToken = getBearerTokenFromHeaders(error?.config?.headers);
+        const activeToken = getStoredToken();
+        if (failedToken === activeToken) {
+          clearStoredToken();
+          unauthorizedHandler?.();
+        }
       }
       return Promise.reject(error);
     },

@@ -111,12 +111,12 @@ export function AuthProvider({ children }) {
   const clearSession = useCallback(() => {
     tracker.invalidatePendingAttempts();
     const result = clearStoredToken();
+    setToken(null);
     if (!result.ok) {
       setLogoutError(LOGOUT_FAILURE_MESSAGE);
       return false;
     }
     setLogoutError('');
-    setToken(null);
     return true;
   }, [tracker]);
 
@@ -154,9 +154,8 @@ export function AuthProvider({ children }) {
   // Expired/invalid tokens rejected by the backend end the local session.
   useEffect(() => {
     return setUnauthorizedHandler(() => {
-      if (clearSession()) {
-        navigate('/login', { replace: true });
-      }
+      clearSession();
+      navigate('/login', { replace: true });
     });
   }, [clearSession, navigate]);
 
@@ -185,11 +184,7 @@ export function AuthProvider({ children }) {
       return undefined;
     }
     return scheduleTokenExpiry(token, () => {
-      if (!clearSession()) {
-        // The token is already expired, so it cannot restore authentication
-        // even if storage removal failed; still leave authenticated state.
-        setToken(null);
-      }
+      clearSession();
       navigate('/login', { replace: true });
     });
   }, [token, clearSession, navigate]);
