@@ -326,6 +326,12 @@ npm run dev
 Open http://localhost:5173. The dev server proxies `/api` calls to the backend
 on port 8080.
 
+The frontend reads the API destination from `VITE_API_BASE_URL` (default `/api`;
+see `frontend/.env.example`). It must be `/api` or an absolute `http(s)` URL
+ending in `/api`, and requests are restricted to approved `/api` paths. In
+production serve the API over HTTPS, and if the frontend and API origins differ,
+configure Spring Boot CORS (`app.cors.allowed-origins`) for the frontend origin.
+
 ## Build and test
 
 ```powershell
